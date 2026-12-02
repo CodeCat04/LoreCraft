@@ -606,7 +606,7 @@ describe('prose checks', () => {
       return;
     }
 
-    // Speech never starts without somewhere to play it, as on a CI runner with no sound card.
+    // Speech never starts without somewhere to play it, as on a machine with no sound card.
     const speakers = await page.evaluate(async () => {
       try {
         const devices = await navigator.mediaDevices?.enumerateDevices?.();

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Imitates the Anthropic and OpenAI APIs for tests, since real keys are not available in
- * CI. It follows the current docs closely, including SSE event order, and it is strict in
+ * Imitates the Anthropic and OpenAI APIs for tests, so they need no real keys. It follows
+ * the current docs closely, including SSE event order, and it is strict in
  * the same places they are, so a request the real service would refuse fails here too:
  *
  *   Anthropic  POST /v1/messages, GET /v1/models

@@ -4,8 +4,7 @@
  * the real built-in model over a whole book, through the same download a writer would see,
  * prints how long it took, and requires most of fourteen planted passages near the top. It
  * keeps the model in e2e/artifacts/model-cache, or in LORECRAFT_TEST_MODEL_DIR if set, so it
- * downloads once. CI sets that folder and caches it under the revision in MODEL_BASE, which it
- * reads from this file, so keep the address in the form .../resolve/<revision>.
+ * downloads once.
  */
 
 import assert from 'node:assert/strict';

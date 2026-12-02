@@ -20,7 +20,6 @@
   <img alt="Windows · Linux" src="https://img.shields.io/badge/Windows%20%C2%B7%20Linux-desktop-b29e84?style=flat-square">
   <img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-3a3a3a?style=flat-square">
   <img alt="Status: early alpha" src="https://img.shields.io/badge/status-early%20alpha-d69e2e?style=flat-square">
-  <a href="https://github.com/CodeCat04/LoreCraft/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/CodeCat04/LoreCraft/ci.yml?branch=main&style=flat-square&label=CI"></a>
 </p>
 
 <p align="center">

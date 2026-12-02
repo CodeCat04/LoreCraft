@@ -584,7 +584,7 @@ per conversation, and not at all for American English.
   (`src/editor/spellcheck/hunspell.ts`). Debug builds read the same files from `node_modules`.
   A language without a dictionary turns spelling off.
 - Licenses: `npm run licenses` writes `THIRD_PARTY_LICENSES.txt` (npm, Rust and dictionaries),
-  which the installer carries and About shows. `npm run licenses:check`, run in CI, fails when
+  which the installer carries and About shows. `npm run licenses:check` fails when
   it is out of date.
 - Direction: blocks render with `dir="auto"` from `schema.ts`, which is not stored. Use logical
   CSS properties, such as `padding-inline-start`, for anything inside text.
@@ -729,5 +729,5 @@ links are noted rather than opened, so a run never starts a real browser. Playwr
 every request body over DevTools, so step off it during a large upload with `disconnect`
 and `quietEvaluate`.
 
-`scripts/mock-ai-server.mjs` imitates Anthropic and OpenAI for tests, because real
-keys are not available in CI.
+`scripts/mock-ai-server.mjs` imitates Anthropic and OpenAI for tests, so they need no
+real keys.

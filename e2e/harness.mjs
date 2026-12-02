@@ -75,7 +75,7 @@ async function waitFor(fn, timeoutMs, label) {
 /**
  * When the app runs but its DevTools port never answers, says what can be seen from outside:
  * whether WebView2 started and with which arguments, what is listening, the app's own log,
- * and the screen. Saved under e2e/artifacts (kept by CI on failure) and returned as text.
+ * and the screen. Saved under e2e/artifacts and returned as text.
  */
 function startupReport({ workspace, child, port, said }) {
   const dir = join(ARTIFACTS, `startup-${port}`);
@@ -397,8 +397,8 @@ export async function createProject(page, name = 'Test World') {
 
 export const waitUntil = waitFor;
 
-/** How much slower than a developer machine this one may be. CI sets LORECRAFT_E2E_SLOW on
- * small shared runners, so timing limits still catch real slowness without failing there. */
+/** How much slower than a developer machine this one may be. Set LORECRAFT_E2E_SLOW on a
+ * small machine, so timing limits still catch real slowness without failing there. */
 export const SLOW = Math.max(1, Number(process.env.LORECRAFT_E2E_SLOW) || 1);
 
 /** A timing limit in milliseconds, stretched for a slow machine. */
