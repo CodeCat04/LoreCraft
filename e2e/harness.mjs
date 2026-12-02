@@ -7,7 +7,7 @@
  */
 
 import { spawn, execFileSync } from 'node:child_process';
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -70,6 +70,80 @@ async function waitFor(fn, timeoutMs, label) {
     await new Promise((r) => setTimeout(r, 150));
   }
   throw new Error(`Timed out waiting for ${label}${lastError ? `: ${lastError.message}` : ''}`);
+}
+
+/**
+ * When the app runs but its DevTools port never answers, says what can be seen from outside:
+ * whether WebView2 started and with which arguments, what is listening, the app's own log,
+ * and the screen. Saved under e2e/artifacts (kept by CI on failure) and returned as text.
+ */
+function startupReport({ workspace, child, port, said }) {
+  const dir = join(ARTIFACTS, `startup-${port}`);
+  mkdirSync(dir, { recursive: true });
+  const sections = [];
+  const add = (title, fn) => {
+    let text;
+    try {
+      text = String(fn()).trim() || '(nothing)';
+    } catch (e) {
+      text = `(could not check: ${e.message})`;
+    }
+    sections.push(`--- ${title}\n${text}`);
+  };
+  const ps = (command) =>
+    execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', command], {
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+  add('What the app printed', () => said);
+  // The app's own WebView2 browser process, with its arguments, and how many helpers it has.
+  add(`WebView2 started by the app (pid ${child.pid})`, () =>
+    ps(
+      '$all = Get-CimInstance Win32_Process; ' +
+        `$browsers = @($all | Where-Object { $_.ParentProcessId -eq ${child.pid} }); ` +
+        "if (-not $browsers) { 'none' }; " +
+        '$browsers | ForEach-Object { $id = $_.ProcessId; ' +
+        "'{0} pid {1}, {2} helpers: {3}' -f $_.Name, $id, @($all | Where-Object { $_.ParentProcessId -eq $id }).Count, $_.CommandLine }",
+    ),
+  );
+  add(`Listening on ${port}`, () =>
+    ps(`netstat -ano | Select-String -SimpleMatch ':${port} ' | Out-String; exit 0`),
+  );
+  add('WebView2 data folder', () => {
+    const ebw = join(workspace.webviewDir, 'EBWebView');
+    const active = join(ebw, 'DevToolsActivePort');
+    return [
+      `EBWebView exists: ${existsSync(ebw)}`,
+      `DevToolsActivePort: ${existsSync(active) ? readFileSync(active, 'utf8') : 'missing'}`,
+    ].join('\n');
+  });
+  add('WebView2 policies', () =>
+    ps(
+      "'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2','HKCU:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2','HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge' | " +
+        'ForEach-Object { if (Test-Path $_) { $_; Get-ItemProperty $_ | Out-String } }',
+    ),
+  );
+  add("The app's log", () => {
+    const logs = join(workspace.dataDir, 'logs');
+    if (!existsSync(logs)) return `no ${logs}`;
+    return readdirSync(logs)
+      .map((name) => `${name}:\n${readFileSync(join(logs, name), 'utf8').slice(-4000)}`)
+      .join('\n');
+  });
+  add('Screen', () => {
+    const shot = join(dir, 'screen.png');
+    const size = ps(
+      'Add-Type -AssemblyName System.Windows.Forms,System.Drawing; ' +
+        '$b = [System.Windows.Forms.SystemInformation]::VirtualScreen; ' +
+        '$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height; ' +
+        '$g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size); ' +
+        `$bmp.Save('${shot.replace(/'/g, "''")}'); "$($b.Width)x$($b.Height) at $($b.Left),$($b.Top)"`,
+    );
+    return `${size.trim()}, saved to ${shot}`;
+  });
+  const report = `The app is running but never opened its DevTools port.\n${sections.join('\n')}`;
+  writeFileSync(join(dir, 'report.txt'), report);
+  return report;
 }
 
 /** One folder per test. Removed by `workspace.cleanup()`. */
@@ -159,7 +233,16 @@ export async function launch(workspace, { args = [], env = {} } = {}) {
     );
     await page.waitForLoadState('domcontentloaded');
   };
-  await connect();
+  try {
+    await connect();
+  } catch (e) {
+    if (!exited) {
+      const report = startupReport({ workspace, child, port, said });
+      e.message += `\n${report}`;
+      execFileSync('taskkill', ['/F', '/T', '/PID', String(child.pid)], { stdio: 'ignore' });
+    }
+    throw e;
+  }
 
   const handle = {
     get page() {
