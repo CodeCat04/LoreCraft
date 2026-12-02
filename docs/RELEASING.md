@@ -30,6 +30,8 @@ Run it from `main` when you can. Compiled dependencies are cached per branch, an
 
 ## What CI does
 
+**CI is off for now: it runs only when started by hand, from Actions > CI > Run workflow.** Every test, the end-to-end ones included, runs on the developer's computer before each release instead. On GitHub's Windows machines the end-to-end tests cannot start: WebView2 there leaves out the arguments the harness passes through `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, among them `--remote-debugging-port`, so the app runs but nothing can connect to it. When the harness hits that, it reports WebView2's command line, the app's log and a screenshot. A fix would be for the app to pass those arguments itself in E2E mode, through `additional_browser_args` in `build_window`, keeping wry's own `--disable-features` list. The comment at the top of `ci.yml` says how to run CI on every push again. The rest of this section describes the workflow as it runs by hand, or once switched back on.
+
 The repository is private for now, so GitHub Actions minutes are limited: 2,000 a month on the free plan, where a Windows minute counts as two and a macOS minute as ten. Once the repository is public, minutes on GitHub's standard machines are free. `.github/workflows/ci.yml` is shaped by that:
 
 | Job | When | What |

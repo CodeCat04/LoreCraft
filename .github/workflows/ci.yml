@@ -4,12 +4,14 @@ name: CI
 # twice and macOS minutes ten times. So the checks that are the same everywhere run once, on
 # Linux, before anything else starts, and the expensive platforms run only where they are
 # worth it. See "What CI does" in docs/RELEASING.md for what runs when.
+#
+# CI runs only when started by hand (Actions > CI > Run workflow). Every test runs on the
+# developer's computer before each release, and on GitHub's Windows machines WebView2 drops
+# the arguments the end-to-end tests pass it, so those never connect. To run CI on every push
+# again, add back:
+#   push: { branches: [main], paths-ignore: ['docs/**', '**/*.md'] }
+#   pull_request: { paths-ignore: ['docs/**', '**/*.md'] }
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['docs/**', '**/*.md']
-  pull_request:
-    paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
 
 permissions:
