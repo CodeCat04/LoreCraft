@@ -6,11 +6,17 @@ import { t } from '../lib/i18n';
 import { errorMessage } from '../lib/rpc';
 import { toast } from '../shell/toasts';
 import { useDataVersion, useLoad } from '../state/events';
+import { useAiOn } from '../state/aiSwitch';
 import { useLocale } from '../state/language';
 import { getActiveStyle, resolveEffectiveStyle, setActiveStyle } from './store';
 import { StylePicker } from './StylePicker';
 
+/** A style only matters to the AI, so with AI features off the field is not shown. */
 export function BookStyleField({ bookId }: { bookId: string }) {
+  return useAiOn() ? <BookStyleFieldShown bookId={bookId} /> : null;
+}
+
+function BookStyleFieldShown({ bookId }: { bookId: string }) {
   useLocale();
   const version = useDataVersion('meta');
   const labelId = useId();

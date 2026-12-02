@@ -883,5 +883,12 @@
   "Remove {name} from this project?": "{name} aus diesem Projekt entfernen?",
   "This project stops using it, wherever it was chosen, and its copy of the prompt is removed.": "Dieses Projekt verwendet ihn nicht mehr, wo auch immer er gewählt war, und seine Kopie des Prompts wird entfernt.",
   "Removed {name} from this project.": "{name} wurde aus diesem Projekt entfernt.",
-  "Remove from this project": "Aus diesem Projekt entfernen"
+  "Remove from this project": "Aus diesem Projekt entfernen",
+  "AI features are turned off. You can turn them on in Settings › AI.": "KI-Funktionen sind ausgeschaltet. Du kannst sie unter Einstellungen › KI einschalten.",
+  "Use AI features": "KI-Funktionen verwenden",
+  "Turn this off to hide every AI feature: the AI menu and button, the AI pane, and AI actions on selected text. Nothing is sent to a model while it is off.": "Schalte dies aus, um alle KI-Funktionen auszublenden: das KI-Menü und die KI-Schaltfläche, den KI-Bereich und die KI-Aktionen für markierten Text. Solange es aus ist, wird nichts an ein Modell gesendet.",
+  "AI features are off. LoreCraft shows no AI menu or buttons and sends nothing to a model. Your AI settings are kept for when you turn them back on.": "KI-Funktionen sind aus. LoreCraft zeigt kein KI-Menü und keine KI-Schaltflächen und sendet nichts an ein Modell. Deine KI-Einstellungen bleiben erhalten, bis du sie wieder einschaltest.",
+  "AI tools outside LoreCraft, connected through MCP, have their own setting in AI tools (MCP).": "KI-Werkzeuge außerhalb von LoreCraft, die über MCP verbunden sind, haben eine eigene Einstellung unter KI-Werkzeuge (MCP).",
+  "The scene is open at the passage. AI features are turned off, so edit it yourself.": "Die Szene ist an der Stelle geöffnet. KI-Funktionen sind ausgeschaltet, also bearbeite sie selbst.",
+  "Actions for the selected text": "Aktionen für den markierten Text"
 }

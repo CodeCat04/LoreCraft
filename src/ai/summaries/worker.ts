@@ -13,6 +13,7 @@ import { t } from '../../lib/i18n';
 import { errorMessage } from '../../lib/rpc';
 import type { AiProfile } from '../../lib/settings';
 import { useProject } from '../../state/project';
+import { aiOn, onAiSwitch } from '../../state/aiSwitch';
 import { useSettings } from '../../state/settings';
 import { AiError, complete, onForegroundRequest, profileForTask, providerLabel } from '../client';
 import { contextBudget, estimateTokens } from '../context';
@@ -96,7 +97,7 @@ export async function runSummaries(): Promise<void> {
     return;
   }
   const settings = useSettings.getState().settings.ai.summaries;
-  if (!settings.enabled) {
+  if (!settings.enabled || !aiOn()) {
     setStatus({ state: 'off', current: null, message: null });
     return;
   }
@@ -124,7 +125,7 @@ export async function runSummaries(): Promise<void> {
   let startedWith = -1;
   try {
     for (;;) {
-      if (!useSettings.getState().settings.ai.summaries.enabled) {
+      if (!useSettings.getState().settings.ai.summaries.enabled || !aiOn()) {
         setStatus({ state: 'off', current: null, message: null });
         return;
       }
@@ -231,6 +232,11 @@ export function watchForSummaries(subscribeToChanges: (listener: (entity: string
       stopper?.abort();
       skipped.clear();
     }
+  });
+  // Turning AI features off stops a run between summaries. Turning them on starts again.
+  onAiSwitch((on) => {
+    if (on) schedule(quietMs);
+    else stopper?.abort();
   });
   if (useProject.getState().status.open) schedule(quietMs);
 }

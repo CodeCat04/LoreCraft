@@ -167,6 +167,11 @@ export interface Settings {
     workspaces: SavedWorkspace[];
   };
   ai: {
+    /**
+     * False turns off every AI feature in LoreCraft: menus, buttons, the pane, background work,
+     * and any request to a model. Outside tools through MCP have their own switch.
+     */
+    enabled: boolean;
     paneOpen: boolean;
     paneWidth: number;
     profiles: AiProfile[];
@@ -248,6 +253,7 @@ export const DEFAULT_SETTINGS: Settings = {
   save: { backupsToKeep: 10, autoSaveMinutes: 0, reopenLast: true },
   session: { lastProject: null, workspaces: [] },
   ai: {
+    enabled: true,
     paneOpen: false,
     paneWidth: 420,
     profiles: [

@@ -12,6 +12,7 @@ import { errorMessage } from '../lib/rpc';
 import type { Book } from '../lib/types';
 import { confirm } from '../shell/dialogs';
 import { toast } from '../shell/toasts';
+import { aiOn, useAiOn } from '../state/aiSwitch';
 import { useLocale } from '../state/language';
 import { useNav } from '../state/nav';
 import { useTitles } from '../state/project';
@@ -551,6 +552,8 @@ function Review({ plan, books, created, onCreated }: { plan: PlanState; books: B
 
 export function PlanView({ bookId }: { bookId?: string }) {
   useLocale();
+  // With AI features off, the wizard is filled in by hand: no switch, and nothing is asked.
+  const ai = useAiOn();
   const loaded = usePlan((s) => s.loaded);
   const plan = usePlan((s) => s.plan);
   const [books, setBooks] = useState<Book[]>([]);
@@ -621,7 +624,7 @@ export function PlanView({ bookId }: { bookId?: string }) {
     updatePlan({ step: next });
     headingRef.current?.focus();
     const current = { ...usePlan.getState().plan, step: next };
-    if (current.useAi && AI_STEPS.includes(next) && !current.asked.includes(next) && !hasContent(current, next)) {
+    if (current.useAi && aiOn() && AI_STEPS.includes(next) && !current.asked.includes(next) && !hasContent(current, next)) {
       void ask(next, current);
     }
   };
@@ -662,10 +665,12 @@ export function PlanView({ bookId }: { bookId?: string }) {
       <header className="plan-head">
         <h1 className="view-title">{t('Plan a story')}</h1>
         <div className="plan-head-actions">
-          <label className="plan-toggle">
-            <input type="checkbox" checked={plan.useAi} onChange={(e) => updatePlan({ useAi: e.target.checked })} />
-            {t('Use AI suggestions')}
-          </label>
+          {ai && (
+            <label className="plan-toggle">
+              <input type="checkbox" checked={plan.useAi} onChange={(e) => updatePlan({ useAi: e.target.checked })} />
+              {t('Use AI suggestions')}
+            </label>
+          )}
           <button type="button" className="btn btn-sm" onClick={() => void restart()}>
             {t('Start over')}
           </button>
@@ -776,7 +781,7 @@ export function PlanView({ bookId }: { bookId?: string }) {
           {t('Back')}
         </button>
         <span className="plan-spacer" />
-        {AI_STEPS.includes(step) && plan.useAi && (
+        {AI_STEPS.includes(step) && plan.useAi && ai && (
           <button type="button" className="btn btn-ai" disabled={busy} onClick={() => void askAgain()}>
             {plan.asked.includes(step) || hasContent(plan, step) ? t('Ask again') : t('Ask the AI')}
           </button>

@@ -12,6 +12,7 @@ import { t } from '../lib/i18n';
 import type { NodeMeta } from '../lib/types';
 import { toast } from '../shell/toasts';
 import { useNav } from '../state/nav';
+import { aiOn } from '../state/aiSwitch';
 import { useProject } from '../state/project';
 import { startWikiUpdates } from './store';
 
@@ -92,6 +93,8 @@ export function offerWhenChaptersAreFinal(): void {
       if (!before) return;
       for (const [id, chapter] of now) {
         if (before.has(id)) continue;
+        // The offer is for the AI, so with AI features off there is none.
+        if (!aiOn()) continue;
         const title = chapter.title || t('Untitled chapter');
         toast(t('“{chapter}” is marked final. The AI can suggest wiki updates from it.', { chapter: title }), 'info', {
           label: t('Suggest wiki updates'),

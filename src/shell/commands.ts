@@ -3,6 +3,8 @@
  * stay in agreement. Modules add theirs from `register()`.
  */
 
+import { aiOn } from '../state/aiSwitch';
+
 export type MenuName = 'File' | 'Edit' | 'View' | 'Insert' | 'AI' | 'Tools' | 'Help';
 
 /** The menus, in the order the menu bar shows them. */
@@ -23,6 +25,17 @@ export interface Command {
   palette?: boolean;
   /** Extra search words for the palette. */
   keywords?: string;
+  /**
+   * Uses AI, so it is hidden and off while AI features are turned off in settings. Commands in
+   * the AI menu count as AI unless this says false, which keeps them in the palette and on
+   * their shortcuts.
+   */
+  ai?: boolean;
+}
+
+/** Whether a command uses AI, and so goes away while AI features are off. */
+export function isAiCommand(command: Command): boolean {
+  return command.ai ?? command.menu === 'AI';
 }
 
 const commands = new Map<string, Command>();
@@ -57,6 +70,7 @@ export function commandsVersion() {
 }
 
 export function isEnabled(command: Command): boolean {
+  if (isAiCommand(command) && !aiOn()) return false;
   return command.when ? command.when() : true;
 }
 

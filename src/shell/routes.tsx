@@ -13,6 +13,28 @@ import { SettingsView } from '../settings';
 import { StylesView } from '../writingStyles';
 import { MediaLibraryView } from '../media/library';
 import { PlanView } from '../plan';
+import { t } from '../lib/i18n';
+import { aiOffMessage, useAiOn } from '../state/aiSwitch';
+import { useNav } from '../state/nav';
+import { Placeholder } from './Placeholder';
+
+/**
+ * A screen that is all AI, such as Brainstorm or Writing styles. A tab can still be showing one
+ * when AI features are turned off, so it says so instead, with the way back on.
+ */
+function AiOnly({ title, children }: { title: string; children: React.ReactNode }) {
+  const on = useAiOn();
+  const go = useNav((s) => s.go);
+  if (on) return <>{children}</>;
+  return (
+    <Placeholder title={title}>
+      {aiOffMessage()}{' '}
+      <button type="button" className="link-button" onClick={() => go({ view: 'settings', tab: 'ai' })}>
+        {t('Open AI settings')}
+      </button>
+    </Placeholder>
+  );
+}
 
 /** Maps a route to its screen. Keys reset a screen's state when its subject changes. */
 export function RouteView({ route }: { route: Route }) {
@@ -68,9 +90,9 @@ export function RouteView({ route }: { route: Route }) {
     case 'proposals':
       return <ProposalsView />;
     case 'brainstorm':
-      return <BrainstormView />;
+      return <AiOnly title={t('Brainstorm')}><BrainstormView /></AiOnly>;
     case 'styles':
-      return <StylesView tab={route.tab} />;
+      return <AiOnly title={t('Writing styles')}><StylesView tab={route.tab} /></AiOnly>;
     case 'publishing':
       return <exporters.PublishingView bookId={route.bookId} />;
     case 'settings':

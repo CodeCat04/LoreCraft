@@ -29,6 +29,17 @@ use profile::{Kind, Profile};
 use transport::{Prepared, RunOptions};
 use types::*;
 
+// ---- The switch ---------------------------------------------------------------
+
+/// Whether the writer has LoreCraft's AI features on, in Settings › AI. Settings from before
+/// the switch existed have no `ai.enabled`, and count as on.
+pub fn ai_on(settings: &Value) -> bool {
+    settings.pointer("/ai/enabled").and_then(Value::as_bool).unwrap_or(true)
+}
+
+/// What a request gets while AI features are off.
+pub const AI_OFF_MESSAGE: &str = "AI features are turned off. You can turn them on in Settings > AI.";
+
 // ---- Cancellation -----------------------------------------------------------
 
 #[derive(Default)]
@@ -154,6 +165,12 @@ pub async fn run_request(engine: &Engine, request: StreamRequest, mut deliver: i
         deliver(event);
     };
     let mut cancel = register(&request.stream_id);
+    // Nothing reaches a model while AI features are off, whatever asked.
+    if !ai_on(&engine.settings()) {
+        unregister(&request.stream_id);
+        sink(AiEvent::Error(StreamError::new("AI_OFF", AI_OFF_MESSAGE), Vec::new()).to_json());
+        return;
+    }
     let (profile, key) = match load_profile_and_key(engine, &request.profile_id) {
         Ok(found) => found,
         Err(error) => {
@@ -323,6 +340,30 @@ mod tests {
         assert!(seen[0].starts_with("GET /v1/models"));
         assert!(seen[1].starts_with("POST /v1/chat/completions"));
         assert!(seen[1].contains("\"model\":\"loaded-model\""));
+    }
+
+    #[test]
+    fn nothing_reaches_a_model_while_ai_features_are_off() {
+        let server = serve(vec![sse_reply(vec![(0, CHUNK), (0, STOP)])]);
+        let (engine, _dir) = engine_with(json!({ "id": "local", "name": "Local", "kind": "openai-compatible", "baseUrl": server.url, "model": "m", "isCloud": false }));
+        call(&engine, "settings.update", json!({ "patch": { "ai": { "enabled": false } } }));
+        let events = run_collect(&engine, request("off", "local"));
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0]["type"], "error");
+        assert_eq!(events[0]["code"], "AI_OFF");
+        assert!(server.requests.lock().unwrap().is_empty());
+        // The provider tools on the settings screen wait too.
+        let listed = crate::rpc::dispatch(&engine, "ai.listModels", json!({ "profileId": "local" })).unwrap_err();
+        assert_eq!(listed.code, "AI_OFF");
+        assert!(server.requests.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn settings_from_before_the_switch_count_as_on() {
+        assert!(ai_on(&json!({})));
+        assert!(ai_on(&json!({ "ai": { "paneOpen": true } })));
+        assert!(ai_on(&json!({ "ai": { "enabled": true } })));
+        assert!(!ai_on(&json!({ "ai": { "enabled": false } })));
     }
 
     #[test]

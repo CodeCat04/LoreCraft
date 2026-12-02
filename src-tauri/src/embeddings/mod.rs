@@ -79,7 +79,8 @@ impl Config {
         let flag = |key: &str| section.and_then(|s| s.get(key)).and_then(Value::as_bool).unwrap_or(false);
         let source = text("source");
         Self {
-            enabled: flag("enabled"),
+            // Search by meaning is an AI feature, so it is off while AI features are.
+            enabled: flag("enabled") && crate::ai::ai_on(settings),
             source: if source.is_empty() { "builtin".to_string() } else { source },
             profile_id: text("profileId"),
             model: text("model"),
@@ -241,4 +242,20 @@ pub fn status(engine: &Engine) -> Value {
         "builtinPresent": builtin_present,
         "message": message,
     })
+}
+
+#[cfg(test)]
+mod switch_tests {
+    use super::Config;
+    use serde_json::json;
+
+    #[test]
+    fn search_by_meaning_is_off_while_ai_features_are() {
+        let on = json!({ "ai": { "embeddings": { "enabled": true } } });
+        assert!(Config::read(&on).enabled);
+        let off = json!({ "ai": { "enabled": false, "embeddings": { "enabled": true } } });
+        assert!(!Config::read(&off).enabled);
+        let never = json!({ "ai": { "enabled": true, "embeddings": { "enabled": false } } });
+        assert!(!Config::read(&never).enabled);
+    }
 }

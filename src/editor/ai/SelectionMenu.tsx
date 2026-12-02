@@ -21,6 +21,7 @@ import { useProject } from '../../state/project';
 import { useNav } from '../../state/nav';
 import { useSettings } from '../../state/settings';
 import { useLocale } from '../../state/language';
+import { useAiOn } from '../../state/aiSwitch';
 import { t } from '../../lib/i18n';
 import { toast } from '../../shell/toasts';
 import { getCommand } from '../../shell/commands';
@@ -28,6 +29,7 @@ import { RewriteInStylePicker, rewriteInstruction, useRewriteDefault } from '../
 import { recordRecentStyle } from '../../writingStyles/store';
 import { WriteAsSceneItems } from '../../ai/drafting/MenuItems';
 import { LinkButton } from '../makePage/LinkButton';
+import { planLink } from '../makePage/actions';
 import { commentState, startComment } from '../comments/extension';
 import type { EditorSource } from '../RichEditor';
 import { canEditRange, startEdit, type EditAction, type EditOutcome, type EditStatus, type RunningEdit } from './flow';
@@ -555,6 +557,10 @@ export function SelectionMenu({ editor, source }: { editor: Editor; source: Edit
   const askRef = useRef(ask);
   askRef.current = ask;
   const drafting = useDrafting((s) => s.open?.editor === editor);
+  // With AI features off, selecting text offers only what is not AI: a link or new page, and a
+  // comment. Suggested changes already in the text, such as those from outside tools, still
+  // show their bar to accept or reject them.
+  const ai = useAiOn();
 
   const refresh = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -698,8 +704,14 @@ export function SelectionMenu({ editor, source }: { editor: Editor; source: Edit
           {pending.length > 0 && <SuggestionBar editor={editor} source={source} pending={pending} onRetry={retry} />}
         </div>
       )}
-      {selected && selectionAnchor && !ask && !drafting && (
-        <Floating anchor={selectionAnchor} label={t('AI actions for the selected text')} className="ai-menu">
+      {selected && selectionAnchor && !ask && !drafting
+        && (ai || !!planLink(editor, source, selected.from, selected.to) || !!commentState(editor)) && (
+        <Floating
+          anchor={selectionAnchor}
+          label={ai ? t('AI actions for the selected text') : t('Actions for the selected text')}
+          className="ai-menu"
+        >
+          {ai && (<>
           <button
             type="button"
             className="btn btn-sm btn-primary"
@@ -770,6 +782,7 @@ export function SelectionMenu({ editor, source }: { editor: Editor; source: Edit
               {t('Describe with the senses')}
             </button>
           )}
+          </>)}
           <LinkButton editor={editor} source={source} from={selected.from} to={selected.to} onDialog={() => setSelected(null)} />
           {commentState(editor) && (
             <button

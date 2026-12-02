@@ -16,6 +16,8 @@ function registerMcpCommands() {
   registerCommands([
     {
       id: 'mcp.proposals',
+      // Kept with AI features off: outside tools through MCP can still suggest changes.
+      ai: false,
       title: t('Outside suggestions'),
       menu: 'AI',
       order: 80,
@@ -26,6 +28,8 @@ function registerMcpCommands() {
     },
     {
       id: 'mcp.settings',
+      // Kept with AI features off: outside tools through MCP can still suggest changes.
+      ai: false,
       title: t('AI tools outside LoreCraft…'),
       menu: 'AI',
       order: 81,

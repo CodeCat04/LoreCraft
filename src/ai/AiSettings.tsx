@@ -7,6 +7,7 @@ import { errorMessage } from '../lib/rpc';
 import { LOCAL_PROFILE_ID, type AiProfile, type AiTask, type ProviderKind } from '../lib/settings';
 import { confirm } from '../shell/dialogs';
 import { toast } from '../shell/toasts';
+import { useAiOn } from '../state/aiSwitch';
 import { useLocale } from '../state/language';
 import { useSettings } from '../state/settings';
 import { MeaningSettings } from '../meaning/MeaningSettings';
@@ -409,7 +410,34 @@ function ProfileCard({ profile, onChange, onDelete, canDelete }: {
   );
 }
 
+/**
+ * Settings › AI. The switch comes first. With AI features off, the rest is hidden but kept, so
+ * turning them on again brings back the same profiles and choices.
+ */
 export function AiSettings() {
+  useLocale();
+  const on = useAiOn();
+  const update = useSettings((s) => s.update);
+  return (
+    <>
+      <div className="ai-settings-plain ai-switch" data-testid="ai-switch">
+        <label className="checkbox">
+          <input type="checkbox" checked={on} onChange={(e) => void update({ ai: { enabled: e.target.checked } })} />
+          <span>{t('Use AI features')}</span>
+        </label>
+        <p className="muted small">
+          {on
+            ? t('Turn this off to hide every AI feature: the AI menu and button, the AI pane, and AI actions on selected text. Nothing is sent to a model while it is off.')
+            : t('AI features are off. LoreCraft shows no AI menu or buttons and sends nothing to a model. Your AI settings are kept for when you turn them back on.')}
+        </p>
+        <p className="muted small">{t('AI tools outside LoreCraft, connected through MCP, have their own setting in AI tools (MCP).')}</p>
+      </div>
+      {on && <AiSettingsDetails />}
+    </>
+  );
+}
+
+function AiSettingsDetails() {
   useLocale();
   const ai = useSettings((s) => s.settings.ai);
   const update = useSettings((s) => s.update);

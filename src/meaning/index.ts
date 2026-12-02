@@ -21,6 +21,8 @@ function registerMeaningCommands() {
   registerCommands([
     {
       id: 'meaning.search',
+      // Uses a model to find passages, so it goes when AI features are off.
+      ai: true,
       title: t('Search by meaning…'),
       menu: 'Edit',
       order: 23,

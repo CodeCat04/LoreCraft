@@ -883,5 +883,12 @@
   "Remove {name} from this project?": "¿Quitar {name} de este proyecto?",
   "This project stops using it, wherever it was chosen, and its copy of the prompt is removed.": "Este proyecto deja de usarlo, dondequiera que se eligiera, y se quita su copia del prompt.",
   "Removed {name} from this project.": "Se quitó {name} de este proyecto.",
-  "Remove from this project": "Quitar de este proyecto"
+  "Remove from this project": "Quitar de este proyecto",
+  "AI features are turned off. You can turn them on in Settings › AI.": "Las funciones de IA están desactivadas. Puedes activarlas en Ajustes › IA.",
+  "Use AI features": "Usar funciones de IA",
+  "Turn this off to hide every AI feature: the AI menu and button, the AI pane, and AI actions on selected text. Nothing is sent to a model while it is off.": "Desactívalo para ocultar todas las funciones de IA: el menú y el botón de IA, el panel de IA y las acciones de IA sobre el texto seleccionado. Mientras esté desactivado, no se envía nada a ningún modelo.",
+  "AI features are off. LoreCraft shows no AI menu or buttons and sends nothing to a model. Your AI settings are kept for when you turn them back on.": "Las funciones de IA están desactivadas. LoreCraft no muestra el menú ni los botones de IA y no envía nada a ningún modelo. Tus ajustes de IA se conservan para cuando vuelvas a activarlas.",
+  "AI tools outside LoreCraft, connected through MCP, have their own setting in AI tools (MCP).": "Las herramientas de IA externas a LoreCraft, conectadas mediante MCP, tienen su propio ajuste en Herramientas de IA (MCP).",
+  "The scene is open at the passage. AI features are turned off, so edit it yourself.": "La escena está abierta en el pasaje. Las funciones de IA están desactivadas, así que edítalo tú.",
+  "Actions for the selected text": "Acciones para el texto seleccionado"
 }

@@ -7,6 +7,7 @@ import { errorMessage } from '../lib/rpc';
 import { relativeTime } from '../lib/text';
 import { toast } from '../shell/toasts';
 import { useDataVersion, useLoad } from '../state/events';
+import { useAiOn } from '../state/aiSwitch';
 import { useLocale } from '../state/language';
 import { useNav } from '../state/nav';
 import { RunPanel } from './RunPanel';
@@ -121,6 +122,8 @@ function booksOf(finding: Finding, bookOfNode: Map<string, string>): string[] {
 
 export function ConsistencyView() {
   useLocale();
+  // With AI features off, only the rule checks are offered. Findings already made stay.
+  const ai = useAiOn();
   const version = useDataVersion('findings');
   const { data: findings, error } = useLoad(() => api.findings.list(), [version]);
   const world = useConsistency((s) => s.world);
@@ -204,8 +207,8 @@ export function ConsistencyView() {
         </span>
       </div>
 
-      <RunPanel />
-      <WikiUpdatesPanel />
+      {ai && <RunPanel />}
+      {ai && <WikiUpdatesPanel />}
 
       <div className="cons-filters">
         <label className="cons-filter">

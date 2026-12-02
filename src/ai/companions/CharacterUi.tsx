@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 
 import { t } from '../../lib/i18n';
 import { useLocale } from '../../state/language';
+import { useAiOn } from '../../state/aiSwitch';
 import { useTitles } from '../../state/project';
 import { toast } from '../../shell/toasts';
 import { StoryLimit } from '../ContextView';
@@ -24,6 +25,7 @@ function useCurrentTitle(character: CharacterRef): string {
 /** On a character's page. */
 export function TalkToCharacterButton({ pageId, title }: { pageId: string; title: string }) {
   useLocale();
+  if (!useAiOn()) return null;
   return (
     <button
       type="button"

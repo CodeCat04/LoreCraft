@@ -5,9 +5,10 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { t } from '../lib/i18n';
 import { rpc, errorMessage } from '../lib/rpc';
 import * as api from '../lib/api';
-import { allCommands, commandsVersion, getCommand, subscribeCommands } from '../shell/commands';
+import { allCommands, commandsVersion, getCommand, isAiCommand, subscribeCommands } from '../shell/commands';
 import { showDialog } from '../shell/dialogs';
 import { toast } from '../shell/toasts';
+import { useAiOn } from '../state/aiSwitch';
 import { useLocale } from '../state/language';
 import { shortcutGroups, shortcutText } from './shortcuts';
 import { openSampleWorld } from './openSample';
@@ -57,7 +58,9 @@ function ShortcutsBody({ close }: { close: () => void }) {
   useLocale();
   useSyncExternalStore(subscribeCommands, commandsVersion);
   const [query, setQuery] = useState('');
-  const groups = shortcutGroups(allCommands(), query);
+  // With AI features off, their shortcuts do nothing, so they are not listed.
+  const ai = useAiOn();
+  const groups = shortcutGroups(allCommands().filter((c) => ai || !isAiCommand(c)), query);
   return (
     <div className="dialog-sheet dialog-sheet-steady" data-testid="shortcuts">
       <h2 id="dialog-title" className="dialog-title">{t('Keyboard shortcuts')}</h2>

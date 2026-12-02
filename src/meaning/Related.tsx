@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { t } from '../lib/i18n';
 import { useLocale } from '../state/language';
+import { useAiOn } from '../state/aiSwitch';
 import { useSettings } from '../state/settings';
 import { useDataVersion } from '../state/events';
 import { PageLink, RouteLink } from '../wiki/links';
@@ -16,7 +17,9 @@ const LIMIT = 12;
 
 export function RelatedByMeaning({ q, kind }: { q: string; kind: 'page' | 'node' | '' }) {
   useLocale();
-  const enabled = useSettings((s) => s.settings.ai.embeddings.enabled);
+  // Search by meaning is an AI feature: with AI features off, neither results nor the hint show.
+  const ai = useAiOn();
+  const enabled = useSettings((s) => s.settings.ai.embeddings.enabled) && ai;
   const state = useMeaning((s) => s.status?.state);
   const version = useDataVersion('pages', 'pageContent', 'nodeContent');
   const [hits, setHits] = useState<MeaningHit[] | null>(null);
@@ -49,7 +52,7 @@ export function RelatedByMeaning({ q, kind }: { q: string; kind: 'page' | 'node'
     };
   }, [q, kind, enabled, version, state, done]);
 
-  if (!enabled) return <MeaningOffHint />;
+  if (!enabled) return ai ? <MeaningOffHint /> : null;
   if (hits === null) return null;
   if (hits.length === 0 && !problem && !indexing) return null;
   return (

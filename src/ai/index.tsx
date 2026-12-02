@@ -150,6 +150,8 @@ function registerAiCommands() {
     { id: 'ai.stopAction', title: t('Stop the running AI action'), menu: 'AI', order: 22, when: hasRunningActions, run: stopRunningActions },
     {
       id: 'ai.localOnly',
+      // Kept with AI features off: local only also hides text from outside tools.
+      ai: false,
       title: t('Mark or unmark this document as local only'),
       menu: 'AI',
       order: 23,
@@ -171,6 +173,8 @@ function registerAiCommands() {
     // On a suggestion. These only apply while one is showing.
     {
       id: 'ai.acceptChange',
+      // Kept with AI features off: outside tools through MCP can still suggest changes.
+      ai: false,
       title: t('Accept this suggested change'),
       shortcut: 'Alt+A',
       menu: 'AI',
@@ -184,6 +188,8 @@ function registerAiCommands() {
     },
     {
       id: 'ai.rejectChange',
+      // Kept with AI features off: outside tools through MCP can still suggest changes.
+      ai: false,
       title: t('Reject this suggested change'),
       shortcut: 'Alt+R',
       menu: 'AI',
@@ -197,6 +203,8 @@ function registerAiCommands() {
     },
     {
       id: 'ai.nextChange',
+      // Kept with AI features off: outside tools through MCP can still suggest changes.
+      ai: false,
       title: t('Next suggested change'),
       shortcut: 'Alt+N',
       menu: 'AI',
@@ -209,6 +217,8 @@ function registerAiCommands() {
     },
     {
       id: 'ai.previousChange',
+      // Kept with AI features off: outside tools through MCP can still suggest changes.
+      ai: false,
       title: t('Previous suggested change'),
       shortcut: 'Alt+P',
       menu: 'AI',
@@ -221,6 +231,8 @@ function registerAiCommands() {
     },
     {
       id: 'ai.acceptAll',
+      // Kept with AI features off: outside tools through MCP can still suggest changes.
+      ai: false,
       title: t('Accept all suggested changes'),
       shortcut: 'Alt+Shift+A',
       menu: 'AI',
@@ -236,6 +248,8 @@ function registerAiCommands() {
     },
     {
       id: 'ai.rejectAll',
+      // Kept with AI features off: outside tools through MCP can still suggest changes.
+      ai: false,
       title: t('Reject all suggested changes'),
       shortcut: 'Alt+Shift+R',
       menu: 'AI',

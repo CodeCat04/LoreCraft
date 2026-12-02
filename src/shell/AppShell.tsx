@@ -7,6 +7,7 @@ import { Panes } from './Panes';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useNav, areaOf, type Area, type Route } from '../state/nav';
 import { useProject, useTitles } from '../state/project';
+import { useAiOn } from '../state/aiSwitch';
 import { useSettings } from '../state/settings';
 import { useUi } from '../state/ui';
 import { titleKey } from '../lib/text';
@@ -156,6 +157,7 @@ function StatusBar() {
   // While a write keeps failing, the latest typing is neither in the recovery copy nor in the
   // file, so the save state must not say it is saved or kept safe. It says what is happening.
   const unwritten = items[UNWRITTEN_STATUS];
+  const ai = useAiOn();
   return (
     <footer className="statusbar">
       <span
@@ -172,11 +174,11 @@ function StatusBar() {
             : t('All changes saved')}
       </span>
       <span className="statusbar-spacer" />
-      <MeaningStatusItem />
+      {ai && <MeaningStatusItem />}
       {Object.entries(items).filter(([key]) => key !== UNWRITTEN_STATUS).map(([key, text]) => (
         <span key={key} className="status-item" data-status={key}>{text}</span>
       ))}
-      <AiStatus />
+      {ai && <AiStatus />}
       <button type="button" className="link-button status-item" title={t('Change text size in Settings')} onClick={() => go({ view: 'settings' })}>
         {t('Text {percent}%', { percent: Math.round(contentScale * 100) })}
       </button>
@@ -221,7 +223,9 @@ export function AppShell() {
   const go = useNav((s) => s.go);
   const split = useNav((s) => s.panes.length > 1);
   const focusMode = useUi((s) => s.focusMode);
-  const paneOpen = useSettings((s) => s.settings.ai.paneOpen);
+  // With AI features off, the AI button and pane are gone, whatever was last left open.
+  const ai = useAiOn();
+  const paneOpen = useSettings((s) => s.settings.ai.paneOpen) && ai;
   const savedWidth = useSettings((s) => s.settings.ai.paneWidth);
   const update = useSettings((s) => s.update);
   const [paneWidth, setPaneWidth] = useState(savedWidth);
@@ -258,15 +262,17 @@ export function AppShell() {
           <span className="topbar-spacer" />
           <TopSearch />
           <ProposalsBadge />
-          <button
-            type="button"
-            className={`btn btn-ai${paneOpen ? ' is-active' : ''}`}
-            title={t('Toggle AI pane ({shortcut})', { shortcut: 'Ctrl+Shift+A' })}
-            aria-pressed={paneOpen}
-            onClick={() => void update({ ai: { paneOpen: !paneOpen } })}
-          >
-            {t('AI')}
-          </button>
+          {ai && (
+            <button
+              type="button"
+              className={`btn btn-ai${paneOpen ? ' is-active' : ''}`}
+              title={t('Toggle AI pane ({shortcut})', { shortcut: 'Ctrl+Shift+A' })}
+              aria-pressed={paneOpen}
+              onClick={() => void update({ ai: { paneOpen: !paneOpen } })}
+            >
+              {t('AI')}
+            </button>
+          )}
         </header>
       )}
       <div className={`workspace${split ? ' is-split' : ''}`}>

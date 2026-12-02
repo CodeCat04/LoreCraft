@@ -2,6 +2,16 @@
 
 What changed in each release. Versions follow [semantic versioning](https://semver.org/), and the newest is at the top. The notes for a release are also what the app shows under Help > "Check for updates".
 
+## 0.5.0
+
+- **Turn off AI features.** Settings › AI now starts with a **Use AI features** switch. Turn it off, and LoreCraft becomes a plain wiki and writing app:
+  - the **AI** menu and the **AI** button at the top go, along with the AI pane and the AI items in the status bar;
+  - selecting text offers only **Make a page** (or a link) and **Comment**;
+  - the writing-style fields, Talk to this character, Describe with AI, the AI checks on the Consistency screen and the AI suggestions in Plan a story are hidden, and Brainstorm and Writing styles say that AI is off;
+  - nothing runs in the background (story-so-far summaries, search by meaning), and nothing at all is sent to a model.
+
+  Your AI settings are kept, so turning the switch back on brings everything back as it was. Outside AI tools connected through MCP are not affected: they have their own setting in **AI tools (MCP)**, and suggestions they leave can still be accepted or rejected.
+
 ## 0.4.2
 
 - **Deleting your own writing styles.** Browse now has a **Delete** button for your own styles, next to Edit a copy, as well as the one in My styles. If the open project uses the style, the question says so, and deleting it also stops using it here: for the project, its books and its scenes. Before, a deleted style that was in use stayed listed under Mine and in the status bar, so it looked as though it couldn't be deleted. Other projects still keep their own copy of it.

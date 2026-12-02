@@ -18,6 +18,7 @@ import { t } from '../../lib/i18n';
 import { errorMessage } from '../../lib/rpc';
 import { fetchUsage } from '../../media/libraryData';
 import { useNav } from '../../state/nav';
+import { aiOn, onAiSwitch } from '../../state/aiSwitch';
 import type { EditorSource } from '../RichEditor';
 
 type SourceRef = Pick<EditorSource, 'kind' | 'id'>;
@@ -223,12 +224,24 @@ export function createDescribeAi(options: DescribeAiOptions): DescribeAiWidget {
   });
   settings.addEventListener('click', () => useNav.getState().go({ view: 'settings', tab: 'ai' }));
 
+  // With AI features off, the button and anything it showed go away, and come back with them.
+  const followSwitch = (on: boolean) => {
+    button.hidden = !on;
+    if (!on) {
+      controller?.abort();
+      show('idle');
+    }
+  };
+  button.hidden = !aiOn();
+  const stopFollowing = onAiSwitch(followSwitch);
+
   return {
     button,
     panel,
     busy: () => controller !== null,
     destroy: () => {
       destroyed = true;
+      stopFollowing();
       controller?.abort();
       controller = null;
     },

@@ -13,6 +13,7 @@ import { useLocale } from '../state/language';
 import { useNav, type Route } from '../state/nav';
 import { useProject } from '../state/project';
 import { useUi } from '../state/ui';
+import { aiOn, onAiSwitch } from '../state/aiSwitch';
 import type { Book, Node } from '../lib/types';
 import { StyleSearchList } from './StylePicker';
 import { StylesScreen } from './StylesView';
@@ -145,7 +146,8 @@ async function refreshStatus() {
   latestStatus += 1;
   const thisRefresh = latestStatus;
   const setStatusItem = useUi.getState().setStatusItem;
-  if (!hasProject()) {
+  // A style only matters to the AI, so with AI features off the status bar says nothing of it.
+  if (!hasProject() || !aiOn()) {
     setStatusItem(STATUS_KEY, null);
     return;
   }
@@ -163,6 +165,7 @@ function startStatusItem() {
   void refreshStatus();
   onStyleChoicesChanged(() => void refreshStatus());
   subscribeLocale(() => void refreshStatus());
+  onAiSwitch(() => void refreshStatus());
   let lastPath = useProject.getState().status.path;
   let lastOpen = useProject.getState().status.open;
   let lastName = useProject.getState().status.name;

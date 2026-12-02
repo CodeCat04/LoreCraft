@@ -268,6 +268,12 @@ pub fn handle(engine: &Engine, action: &str, params: Value) -> AppResult<Value> 
         }
 
         // ---- Provider questions. These run on the blocking pool. --------------
+        // They reach a model's server, so they wait while AI features are off.
+        "listModels" | "testConnection" | "imageSupport" | "findLocalServers"
+            if !crate::ai::ai_on(&engine.settings()) =>
+        {
+            Err(AppError::new("AI_OFF", crate::ai::AI_OFF_MESSAGE))
+        }
         "listModels" => {
             let p: ProfileParam = parse(params)?;
             let (profile, key) = load_profile(engine, &p.profile_id)?;

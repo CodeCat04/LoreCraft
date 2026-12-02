@@ -23,6 +23,7 @@
 
 import { Channel, invoke } from '@tauri-apps/api/core';
 
+import { aiOffMessage, aiOn } from '../state/aiSwitch';
 import { useSettings } from '../state/settings';
 import { useProject } from '../state/project';
 import { choose } from '../shell/dialogs';
@@ -120,7 +121,7 @@ export interface StreamHandle {
  * `CONTEXT_TOO_LONG`, `RATE_LIMITED`, `OVERLOADED`, `BILLING`, `BAD_REQUEST`, `IDLE_TIMEOUT`,
  * `STREAM_BROKEN`, `SERVER_ERROR`, `IMAGES_NOT_SUPPORTED`, and from this file `DECLINED`
  * (the person said no to a cloud send), `REFUSAL`, `CANCELLED`, `MAX_TOKENS`, `EMPTY`,
- * `BAD_JSON`.
+ * `BAD_JSON`, and `AI_OFF` (AI features are turned off in settings).
  */
 export class AiError extends Error {
   readonly code: string;
@@ -326,6 +327,8 @@ export function stream(request: AiRequest, handlers: StreamHandlers = {}): Strea
   request.signal?.addEventListener('abort', cancel);
 
   const run = async (): Promise<AiResult> => {
+    // Nothing is sent while AI features are off, whatever asked. The native side checks too.
+    if (!aiOn()) throw new AiError('AI_OFF', aiOffMessage());
     const profile = profileForTask(request.task, request.profileId);
     if (!request.background) {
       foregroundListeners.forEach((listener) => listener(profile.id));

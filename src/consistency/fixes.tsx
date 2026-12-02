@@ -12,6 +12,7 @@ import { errorMessage } from '../lib/rpc';
 import type { InfoboxField, Page } from '../lib/types';
 import { showDialog } from '../shell/dialogs';
 import { toast } from '../shell/toasts';
+import { aiOn } from '../state/aiSwitch';
 import { useLocale } from '../state/language';
 import { withFieldValue, type FieldProposal } from './ai/wikiUpdates';
 import * as api from './api';
@@ -64,6 +65,10 @@ export async function fixInManuscript(finding: Finding): Promise<void> {
   }
   if (!range) {
     toast(t('The scene is open. This finding is about its details, so change them there.'));
+    return;
+  }
+  if (!aiOn()) {
+    toast(t('The scene is open at the passage. AI features are turned off, so edit it yourself.'));
     return;
   }
   const { editor, source } = entry;

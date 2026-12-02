@@ -11,6 +11,7 @@ import { toast } from '../shell/toasts';
 import { errorMessage } from '../lib/rpc';
 import type { Settings } from '../lib/settings';
 import { useProject } from '../state/project';
+import { aiOn, onAiSwitch } from '../state/aiSwitch';
 import { useSettings } from '../state/settings';
 import { meaningApi, type MeaningStatus } from './api';
 
@@ -37,8 +38,9 @@ function sleep(ms: number) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+/** Search by meaning is an AI feature, so it is off while AI features are. */
 function enabled(): boolean {
-  return useSettings.getState().settings.ai.embeddings.enabled;
+  return useSettings.getState().settings.ai.embeddings.enabled && aiOn();
 }
 
 async function pump() {
@@ -147,5 +149,7 @@ export function startIndexing() {
     window.clearTimeout(timer);
     timer = window.setTimeout(wakeIndexing, event.payload.entity === 'all' ? 0 : AFTER_EDIT_MS);
   });
+  // The native side stops indexing while AI features are off. Turning them on catches up.
+  onAiSwitch(() => wakeIndexing());
   wakeIndexing();
 }

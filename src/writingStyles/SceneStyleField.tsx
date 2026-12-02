@@ -6,6 +6,7 @@ import { t } from '../lib/i18n';
 import { errorMessage } from '../lib/rpc';
 import { toast } from '../shell/toasts';
 import { useDataVersion, useLoad } from '../state/events';
+import { useAiOn } from '../state/aiSwitch';
 import { useLocale } from '../state/language';
 import { getActiveStyle, resolveEffectiveStyle, setActiveStyle } from './store';
 import { StylePicker } from './StylePicker';
@@ -16,7 +17,12 @@ function inheritedText(name: string, level: string): string {
   return `${name}, from the ${level}`;
 }
 
+/** A style only matters to the AI, so with AI features off the field is not shown. */
 export function SceneStyleField({ nodeId }: { nodeId: string }) {
+  return useAiOn() ? <SceneStyleFieldShown nodeId={nodeId} /> : null;
+}
+
+function SceneStyleFieldShown({ nodeId }: { nodeId: string }) {
   useLocale();
   const version = useDataVersion('meta');
   const labelId = useId();

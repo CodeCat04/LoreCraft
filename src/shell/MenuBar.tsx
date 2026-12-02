@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent a
 import {
   allCommands,
   commandsVersion,
+  isAiCommand,
   isEnabled,
   MENU_NAMES,
   subscribeCommands,
@@ -18,6 +19,7 @@ import {
 import { openProject } from './fileActions';
 import { t } from '../lib/i18n';
 import { useLocale } from '../state/language';
+import { useAiOn } from '../state/aiSwitch';
 import { useSettings } from '../state/settings';
 
 function menuLabel(menu: MenuName): string {
@@ -43,9 +45,11 @@ function shortName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;
 }
 
-function itemsFor(menu: MenuName): Command[] {
+function itemsFor(menu: MenuName, ai: boolean): Command[] {
+  // With AI features off, the AI menu goes, and so does any AI command in another menu.
+  if (menu === 'AI' && !ai) return [];
   return allCommands()
-    .filter((c) => c.menu === menu)
+    .filter((c) => c.menu === menu && (ai || !isAiCommand(c)))
     .sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
 }
 
@@ -61,7 +65,8 @@ export function MenuBar() {
   const openedByKey = useRef(false);
   useSyncExternalStore(subscribeCommands, commandsVersion);
   const recent = useSettings((s) => s.settings.recent);
-  const menus = MENU_NAMES.filter((menu) => itemsFor(menu).length > 0);
+  const ai = useAiOn();
+  const menus = MENU_NAMES.filter((menu) => itemsFor(menu, ai).length > 0);
 
   const giveFocusBack = () => {
     const back = returnTo.current;
@@ -236,7 +241,7 @@ export function MenuBar() {
       }}
     >
       {menus.map((menu) => {
-        const items = itemsFor(menu);
+        const items = itemsFor(menu, ai);
         return (
           <div key={menu} className="menu" data-menu={menu}>
             <button

@@ -433,6 +433,22 @@ the Messages API, OpenAI through the Responses API, and local servers through Ch
 Completions. Orchestration (context assembly, the tool loop, suggestions) is in TypeScript
 under `src/ai/`.
 
+**The AI switch.** Settings › AI › "Use AI features" (`settings.ai.enabled`, on when missing)
+turns off all of LoreCraft's own AI. Read it with `aiOn()`, `useAiOn()` or `onAiSwitch()` from
+`src/state/aiSwitch.ts`. Turning it off hides the AI menu (`MenuBar`), the AI button, the AI
+pane and status items (`AppShell`), the AI buttons over selected text (Link and Comment stay),
+the style fields, Talk to this character, Describe with AI, the AI panels on the Consistency
+screen, the wizard's AI suggestions, the chapter-final offer, and AI-only screens (`AiOnly` in
+`src/shell/routes.tsx`). It stops the summaries worker and meaning indexing. As a backstop,
+`stream()` in `src/ai/client.ts` throws `AI_OFF`, and in Rust `ai::ai_on` makes
+`run_request`, the provider tools in `rpc/ai.rs` and `embeddings::Config` refuse as well.
+
+A new AI feature must follow it. A command in the AI menu does so on its own: `isEnabled`
+turns off any command where `isAiCommand` is true, which means `menu: 'AI'`, or `ai: true`
+on a command in another menu. Mark `ai: false` on an AI-menu command that has to keep working,
+as the accept and reject commands and the MCP ones do, since outside tools have their own
+switch. A button or background job outside commands must check `aiOn()` itself.
+
 - `src/ai/client.ts` is the interface other modules use (`complete`, `stream`,
   `completeJson`). `describeImage` in `src/ai/vision.ts` shows a project image to a model.
   The "Describe with AI" control (`src/editor/figure/describeAi.ts`, in the figure popover
