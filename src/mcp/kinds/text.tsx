@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { t } from '../../lib/i18n';
 import { useLocale } from '../../state/language';
 import { compareTexts } from '../../wiki/diff';
-import { applyTextProposal } from '../apply';
+import { alreadyWritten, applyTextProposal } from '../apply';
 import type { AnyProposal, EditPayload, InsertPayload, RewritePayload, TextProposal } from '../api';
 import { currentDocument, flushFirst, LongDiff, targetRoute, undoText, useOpenRoute, withElement, writeText } from './shared';
 import { defineKind, type ApplyResult } from './types';
@@ -58,7 +58,12 @@ export async function applyText(raw: AnyProposal<TextPayload>): Promise<ApplyRes
   const content = await currentDocument(targetKind, targetId);
   if (!content) return { ok: false, reason: t('What this suggestion changes has been deleted.') };
   const result = applyTextProposal(content, proposal);
-  if ('stale' in result) return { ok: false, reason: result.stale };
+  if ('stale' in result) {
+    // The quote is gone because the same change was made already, as when two tools
+    // suggested it: that is done, not stale.
+    if (alreadyWritten(content, proposal)) return { ok: true, target: { targetKind, targetId }, already: true };
+    return { ok: false, reason: result.stale };
+  }
   const undo = await writeText(targetKind, targetId, result.doc);
   return { ok: true, target: { targetKind, targetId }, undo };
 }

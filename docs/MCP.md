@@ -143,7 +143,7 @@ Changing things, with the app open (see [Permission levels](#permission-levels))
 | `propose_new_scene` | Suggests a new scene, after a scene or at the end of a chapter or book, with its text, synopsis, point of view, location and cast |
 | `propose_new_chapter` | Suggests a new chapter with its first scene |
 | `propose_scene_details` | Suggests changes to a scene's title, synopsis, point of view, location, cast, status, story date or notes |
-| `propose_new_page` | Suggests a new page, from a title, type, Markdown body and infobox fields |
+| `propose_new_page` | Suggests a new page, from a title, type, Markdown body and infobox fields. It starts as a draft unless `status` says canon, idea or retconned |
 | `set_style_guide` | Replaces or adds to the project's style guide: free-form `text` (kept as voice notes) or any field, with `mode` `replace` or `append` |
 | `create_book` | Creates a book, with a first chapter and scene, and its settings. Undo moves it to the trash while nothing has been written in it |
 | `update_book` | Changes a book's title, subtitle, author, word goal, point of view, tense or default writing style, through the same stores as Book settings |
@@ -160,6 +160,7 @@ Changing things, with the app open (see [Permission levels](#permission-levels))
 | `update_page` | Changes a page's summary, status, page type, aliases or categories (set a whole list, or add and remove names). Only what is given changes |
 | `set_infobox_fields` | Sets, renames or removes infobox fields, with their kind (text, longtext, date, number, page, pages), or replaces them all. Fields keep their place and key. Timeline dates and family fields come from these |
 | `rename_page` | Renames a page with the app's rename: links follow and the old title stays as an alias, by default. Says how many documents' links change |
+| `rename_category` | Renames a category on every page in it. Renaming it to a category that exists joins the two. Undo moves each page back |
 | `trash_page` / `restore_page` | Moves a page to the trash, or brings it back. Nothing is deleted for good |
 | `add_talk_note` | Adds a Markdown note to the end of a page's Talk tab |
 | `add_relationship` / `remove_relationship` | Records or removes a relationship between two pages. `parent of` and `spouse` keep family fields in step |
@@ -187,6 +188,8 @@ The wiki tools never touch a local-only page, even when you share local-only con
 | `dismiss_finding` | Marks a finding as ignored or intentional. Undo reopens it |
 | `resolve_finding` | Marks a finding as fixed. Undo reopens it |
 | `label_media` | Sets a picture or video's label and description in the media library. Figures with their own caption keep it. Undo puts the old words back |
+| `list_my_suggestions` | Lists the suggestions this tool still has waiting for you, with their ids. A tool is known by its name, so every agent of one tool, such as two Claude Code sessions, sees the same list |
+| `withdraw_suggestion` | Takes back one of this tool's suggestions while it still waits. Another tool's, or one you have dealt with, cannot be withdrawn. To change a suggestion, a tool withdraws it and suggests again |
 
 Pages are also offered as MCP resources (`lorecraft://page/<id>`), and there is a `catch_up` prompt.
 
@@ -256,9 +259,27 @@ what would change.
 - If the scene has changed since, the suggestion is found again by its quotes. If they are gone, it
   says so and changes nothing. A whole-scene rewrite of a scene you have edited since can only be
   reviewed in the scene, so your edits are not undone in one click.
-- A new page always starts as a draft. A new scene or chapter goes where the suggestion said, or at
-  the end of its chapter if the scene it followed is gone.
+- A new page starts as a draft, unless the tool gave it another status, which the card shows. A new
+  scene or chapter goes where the suggestion said, or at the end of its chapter if the scene it
+  followed is gone.
 - **Reject** dismisses it.
+
+Two tools, or two agents of one tool, often suggest the same thing when they work on the same pages.
+
+- **The same change is kept once.** A suggestion that matches one already waiting, from any tool, is
+  not added again, and the tool is told so. Two changes that cannot both be accepted, such as two
+  renames of one page, two new pages with one title, or two renames of one category, are refused
+  while the first waits, naming it.
+- **Already done counts as done.** If you accept a suggestion whose change is already there, for
+  example the second copy of a rename, it is marked done with "This was already done, so nothing
+  changed", not shown as a failure. At the edit level it is reported as done, with no Undo, since
+  undoing it would take back the first copy.
+- **What could not be applied can be cleared at once.** After **Accept all**, or accepting one by
+  one, each suggestion that could not be applied shows why. **Reject the ones that could not be
+  applied** then clears just those, and the rest keep waiting.
+
+A rename of a page changes where links point, not the words on the page, so suggestions that quote
+those pages still find their text after it.
 
 Suggestions are kept in the project, so they wait for you across restarts. You still save as usual.
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { create } from 'zustand';
 
 import { t } from '../lib/i18n';
 import { errorMessage } from '../lib/rpc';
@@ -14,6 +15,22 @@ import { mcp, type AnyProposal, type TextProposal } from './api';
 import { kindFor } from './kinds';
 import { useOpenRoute } from './kinds/shared';
 import { listInSight, nextReady, showListIn, useListFocus } from './pin';
+
+/**
+ * Why a waiting suggestion could not be applied, by its id, from its own Accept or from
+ * Accept all. Kept here rather than in each card, so Accept all can show every reason and
+ * offer to reject just those.
+ */
+export const useProblems = create<{ byId: Record<string, string>; set: (id: string, reason: string | null) => void }>((set) => ({
+  byId: {},
+  set: (id, reason) =>
+    set((s) => {
+      const byId = { ...s.byId };
+      if (reason === null) delete byId[id];
+      else byId[id] = reason;
+      return { byId };
+    }),
+}));
 
 /** A translated sentence with an element, such as a link, where `{name}` is. */
 function withElement(template: string, name: string, element: ReactNode): ReactNode {
@@ -89,7 +106,10 @@ export function ProposalsBadge() {
   useEffect(() => {
     if (count > seen) {
       if (pinned) setAnnounced(countLabel(count));
-      else if (!listInSight(useNav.getState())) toast(t('An outside AI tool left a suggestion for you to review.'));
+      else if (!listInSight(useNav.getState())) {
+        // One notice with the count, not one per suggestion, when many arrive at once.
+        toast(count === 1 ? t('An outside AI tool left a suggestion for you to review.') : t('{count} outside suggestions are waiting for you to review.', { count }));
+      }
     }
     setSeen(count);
   }, [count, seen, pinned]);
@@ -144,7 +164,8 @@ function acceptedMessage(proposal: AnyProposal): string {
 function ProposalCard({ proposal, onHandled }: { proposal: AnyProposal; onHandled: (id: string) => void }) {
   useLocale();
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const problem = useProblems((s) => s.byId[proposal.id] ?? null);
+  const setProblem = (reason: string | null) => useProblems.getState().set(proposal.id, reason);
   const openRoute = useOpenRoute();
 
   const accept = async () => {
@@ -154,7 +175,7 @@ function ProposalCard({ proposal, onHandled }: { proposal: AnyProposal; onHandle
       const result = await acceptProposal(proposal);
       if (result.ok) {
         onHandled(proposal.id);
-        toast(acceptedMessage(proposal), 'success');
+        toast(result.already ? t('This was already done, so nothing changed.') : acceptedMessage(proposal), 'success');
       } else setProblem(result.reason);
     } catch (error) {
       setProblem(errorMessage(error));
@@ -345,6 +366,29 @@ function BulkActions({ proposals }: { proposals: AnyProposal[] }) {
   useLocale();
   const [busy, setBusy] = useState(false);
   const count = proposals.length;
+  const problems = useProblems((s) => s.byId);
+  const failed = proposals.filter((proposal) => problems[proposal.id]);
+
+  const rejectFailed = async () => {
+    const yes = await confirm({
+      title: failed.length === 1 ? t('Reject the suggestion that could not be applied?') : t('Reject the {count} suggestions that could not be applied?', { count: failed.length }),
+      message: t('They are thrown away. Your pages do not change, and the other suggestions keep waiting.'),
+      confirmLabel: t('Reject them'),
+      danger: true,
+    });
+    if (!yes) return;
+    setBusy(true);
+    try {
+      const outcome = await handleAll(failed, async (proposal) => {
+        await rejectProposal(proposal);
+        useProblems.getState().set(proposal.id, null);
+        return true;
+      });
+      toast(t('Rejected {count} suggestions.', { count: outcome.done }), 'success');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const run = async (kind: 'accept' | 'reject') => {
     const accepting = kind === 'accept';
@@ -364,23 +408,39 @@ function BulkActions({ proposals }: { proposals: AnyProposal[] }) {
           await rejectProposal(proposal);
           return true;
         }
-        return (await acceptProposal(proposal)).ok;
+        const result = await acceptProposal(proposal);
+        useProblems.getState().set(proposal.id, result.ok ? null : result.reason);
+        return result.ok;
       });
       const doneText = accepting
         ? t('Accepted {count} suggestions.', { count: outcome.done })
         : t('Rejected {count} suggestions.', { count: outcome.done });
-      const skippedText = outcome.skipped > 0 ? ` ${t('{count} could not be applied and are still waiting.', { count: outcome.skipped })}` : '';
+      const skippedText =
+        outcome.skipped === 1
+          ? ` ${t('1 could not be applied and is still waiting.')}`
+          : outcome.skipped > 1
+            ? ` ${t('{count} could not be applied and are still waiting.', { count: outcome.skipped })}`
+            : '';
       toast(`${doneText}${skippedText}`, outcome.skipped > 0 ? 'info' : 'success');
     } finally {
       setBusy(false);
     }
   };
 
-  if (count < 2) return null;
+  if (count < 2 && failed.length === 0) return null;
   return (
     <div className="mcp-actions mcp-bulk">
-      <button type="button" className="btn" disabled={busy} onClick={() => void run('accept')}>{t('Accept all')}</button>
-      <button type="button" className="btn" disabled={busy} onClick={() => void run('reject')}>{t('Reject all')}</button>
+      {count >= 2 && (
+        <>
+          <button type="button" className="btn" disabled={busy} onClick={() => void run('accept')}>{t('Accept all')}</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => void run('reject')}>{t('Reject all')}</button>
+        </>
+      )}
+      {failed.length > 0 && (
+        <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void rejectFailed()}>
+          {failed.length === 1 ? t('Reject the one that could not be applied') : t('Reject the {count} that could not be applied', { count: failed.length })}
+        </button>
+      )}
     </div>
   );
 }

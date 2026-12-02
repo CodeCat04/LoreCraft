@@ -134,6 +134,9 @@ export const pages = {
   orphans: () => rpc<PageMeta[]>('pages.orphans'),
   random: () => rpc<string | null>('pages.random'),
   categories: () => rpc<{ name: string; count: number }[]>('pages.categories'),
+  /** Renames a category on every page in it, or only on `pageIds`. Joins one that exists. */
+  renameCategory: (from: string, to: string, pageIds?: string[]) =>
+    rpc<{ pages: { id: string; hadTo: boolean }[] }>('pages.renameCategory', { from, to, pageIds }),
 };
 
 export const books = {

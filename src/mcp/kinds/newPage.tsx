@@ -1,4 +1,4 @@
-/** A new wiki page, created as a draft. Undo moves it to the trash. */
+/** A new wiki page, created as a draft unless the tool gave a status. Undo moves it to the trash. */
 
 import { useMemo } from 'react';
 
@@ -32,7 +32,7 @@ function NewPageCard({ proposal }: { proposal: AnyProposal<NewPagePayload> }) {
   // Each part is a whole sentence, so they join with a full stop.
   const facts = [
     t('Type: {type}', { type: payload.pageType }),
-    t('Starts as a draft'),
+    startsAs(payload.status),
     payload.aliases?.length ? t('Also known as {names}', { names: payload.aliases.join(', ') }) : '',
     payload.categories?.length ? t('Categories: {names}', { names: payload.categories.join(', ') }) : '',
   ].filter(Boolean);
@@ -57,13 +57,29 @@ function NewPageCard({ proposal }: { proposal: AnyProposal<NewPagePayload> }) {
   );
 }
 
+const STATUSES = ['canon', 'draft', 'idea', 'retconned'] as const;
+type PageStatus = (typeof STATUSES)[number];
+
+function statusOf(status: string | undefined): PageStatus {
+  return STATUSES.find((s) => s === status) ?? 'draft';
+}
+
+function startsAs(status: string | undefined): string {
+  switch (statusOf(status)) {
+    case 'canon': return t('Starts as canon');
+    case 'idea': return t('Starts as an idea');
+    case 'retconned': return t('Starts as retconned');
+    default: return t('Starts as a draft');
+  }
+}
+
 async function apply(proposal: AnyProposal<NewPagePayload>): Promise<ApplyResult> {
   const { payload } = proposal;
   try {
     const page = await api.pages.create({
       title: payload.title,
       pageType: payload.pageType,
-      status: 'draft',
+      status: statusOf(payload.status),
       summary: payload.summary ?? '',
       content: markdownDoc(payload.body),
       infobox: newPageInfobox(payload.infobox),
@@ -82,5 +98,5 @@ export const newPageKind = defineKind<NewPagePayload>({
   Card: NewPageCard,
   apply,
   undo: (_proposal, undo) => undoCreated(undo),
-  accepted: () => t('Page created as a draft.'),
+  accepted: () => t('Page created.'),
 });

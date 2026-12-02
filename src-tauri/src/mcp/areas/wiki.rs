@@ -69,6 +69,16 @@ pub fn tools() -> Vec<Tool> {
             set_infobox_fields,
         ),
         write(
+            "rename_category",
+            "Rename a category on every page in it. Renaming it to a category that already exists joins the two. list_categories shows them. Needs LoreCraft to be open with this project.",
+            json!({ "type": "object", "properties": {
+                "category": { "type": "string", "description": "The category's name now." },
+                "new_name": { "type": "string", "description": "Its new name." },
+                "reason": { "type": "string", "description": "A short note to the writer saying why." },
+            }, "required": ["category", "new_name"] }),
+            rename_category,
+        ),
+        write(
             "rename_page",
             "Rename a wiki page. By default, links to it in other pages and scenes are changed to the new title, and the old title is kept as an alias. Says how many documents have links that will change. Needs LoreCraft to be open with this project.",
             json!({ "type": "object", "properties": {
@@ -273,6 +283,45 @@ fn same_list(a: &[String], b: &[String]) -> bool {
         keys
     };
     sorted(a) == sorted(b)
+}
+
+/// The pages in a category that this client may see.
+fn visible_in_category(ctx: &Ctx, category: &str) -> AppResult<usize> {
+    let mut stmt = ctx.conn.prepare(
+        "SELECT pc.page_id FROM page_categories pc JOIN pages p ON p.id = pc.page_id
+         WHERE p.deleted_at IS NULL AND pc.category = ?1",
+    )?;
+    let ids: Vec<String> = stmt.query_map([category], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(ids.iter().filter(|id| !ctx.page_hidden(id)).count())
+}
+
+fn rename_category(cx: &WriteCx, args: &Value) -> AppResult<Draft> {
+    let from = clean(required(args, "category")?);
+    let to = clean(required(args, "new_name")?);
+    if from.is_empty() || to.is_empty() {
+        return Err(AppError::invalid("A category needs a name."));
+    }
+    if to.len() > MAX_LABEL {
+        return Err(AppError::invalid("That name is too long."));
+    }
+    if from == to {
+        return Err(AppError::invalid("The category already has that name."));
+    }
+    let (count, joins) = cx.read(|ctx| Ok((visible_in_category(ctx, &from)?, visible_in_category(ctx, &to)? > 0)))?;
+    if count == 0 {
+        return Err(AppError::new(
+            "NOT_FOUND",
+            format!("No page is in the category \"{from}\". Names must match exactly; list_categories shows them."),
+        ));
+    }
+    let pages = if count == 1 { "1 page".to_string() } else { format!("{count} pages") };
+    let joining = if joins { format!(", joining the existing category \"{to}\"") } else { String::new() };
+    let payload = json!({ "from": from, "to": to, "pages": count, "joins": joins, "reason": reason(args) });
+    Ok(Draft::new("categoryRename", from.clone(), payload)
+        .suggested(format!(
+            "Suggested renaming the category \"{from}\" to \"{to}\" on {pages}{joining} (suggestion {{id}}). Nothing has changed yet: the writer reviews it in LoreCraft under Outside suggestions."
+        ))
+        .done(format!("renamed the category \"{from}\" to \"{to}\" on {pages}{joining}.")))
 }
 
 fn update_page(cx: &WriteCx, args: &Value) -> AppResult<Draft> {

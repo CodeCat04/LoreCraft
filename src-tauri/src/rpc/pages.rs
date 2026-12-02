@@ -384,6 +384,44 @@ fn set_aliases(conn: &Connection, page_id: &str, aliases: &[String]) -> AppResul
     Ok(())
 }
 
+/// A category as stored: words with single spaces between them.
+fn clean_category(name: &str) -> String {
+    name.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Renames a category on every page in it, or only on `only`. Renaming into a category that
+/// already exists joins the two: a page in both ends up in it once. Returns each page that
+/// changed, and whether it was already in the new category, which is what undoing needs.
+pub fn rename_category(conn: &Connection, from: &str, to: &str, only: Option<&[String]>) -> AppResult<Vec<(String, bool)>> {
+    let (from, to) = (clean_category(from), clean_category(to));
+    if from.is_empty() || to.is_empty() {
+        return Err(AppError::invalid("A category needs a name."));
+    }
+    if from == to {
+        return Ok(Vec::new());
+    }
+    let mut stmt = conn.prepare("SELECT page_id FROM page_categories WHERE category = ?1 ORDER BY page_id")?;
+    let ids: Vec<String> = stmt.query_map([&from], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let mut changed = Vec::new();
+    for id in ids {
+        if only.is_some_and(|only| !only.contains(&id)) {
+            continue;
+        }
+        let had_to = conn
+            .query_row(
+                "SELECT 1 FROM page_categories WHERE page_id = ?1 AND category = ?2",
+                params![id, to],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some();
+        conn.execute("DELETE FROM page_categories WHERE page_id = ?1 AND category = ?2", params![id, from])?;
+        conn.execute("INSERT OR IGNORE INTO page_categories (page_id, category) VALUES (?1, ?2)", params![id, to])?;
+        changed.push((id, had_to));
+    }
+    Ok(changed)
+}
+
 fn set_categories(conn: &Connection, page_id: &str, categories: &[String]) -> AppResult<()> {
     conn.execute("DELETE FROM page_categories WHERE page_id = ?1", [page_id])?;
     for category in categories {
@@ -1658,6 +1696,22 @@ pub fn handle(engine: &Engine, action: &str, params: Value) -> AppResult<Value> 
                     .optional()?;
                 ok(id)
             })
+        }
+        "renameCategory" => {
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct P {
+                from: String,
+                to: String,
+                /// Only these pages, as when undoing a rename.
+                page_ids: Option<Vec<String>>,
+            }
+            let p: P = parse(params)?;
+            let changed = engine.write(|tx| rename_category(tx, &p.from, &p.to, p.page_ids.as_deref()))?;
+            if !changed.is_empty() {
+                engine.notify("pages");
+            }
+            ok(json!({ "pages": changed.iter().map(|(id, had)| json!({ "id": id, "hadTo": had })).collect::<Vec<_>>() }))
         }
         "categories" => engine.read(|c| {
             let mut stmt = c.prepare(

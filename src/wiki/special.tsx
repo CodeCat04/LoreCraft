@@ -11,7 +11,7 @@ import { usePageTypes } from './pageTypes';
 import { typeLabel, typePlural } from './templates';
 import { foldName } from '../editor/linkSuggest';
 import { RelatedByMeaning } from '../meaning/Related';
-import { confirm } from '../shell/dialogs';
+import { confirm, promptText } from '../shell/dialogs';
 import { toast } from '../shell/toasts';
 import { useDataVersion, useLoad } from '../state/events';
 import { useNav } from '../state/nav';
@@ -260,19 +260,55 @@ function LetterList({ pages }: { pages: PageMeta[] }) {
 
 // ---- Categories -----------------------------------------------------------------------
 
+/** Asks for a new name, then renames the category on every page in it. */
+async function renameCategory(name: string, taken: string[]) {
+  const next = await promptText({
+    title: t('Rename the category {name}', { name }),
+    label: t('New name'),
+    initial: name,
+    confirmLabel: t('Rename'),
+    validate: (value) => (value.trim() ? null : t('A category needs a name.')),
+  });
+  const to = next?.split(/\s+/).filter(Boolean).join(' ');
+  if (!to || to === name) return;
+  if (taken.includes(to)) {
+    const yes = await confirm({
+      title: t('Join {name} with {other}?', { name, other: to }),
+      message: t('A category called {other} already exists. Its pages and the pages in {name} end up in one category.', { name, other: to }),
+      confirmLabel: t('Join them'),
+    });
+    if (!yes) return;
+  }
+  try {
+    const done = await api.pages.renameCategory(name, to);
+    const count = done.pages.length;
+    toast(count === 1 ? t('Renamed the category on 1 page.') : t('Renamed the category on {count} pages.', { count }), 'success');
+  } catch (e) {
+    toast(errorMessage(e), 'error');
+  }
+}
+
 export function CategoriesView() {
   useLocale();
   const version = usePagesVersion();
   const { data: categories } = useLoad(() => api.pages.categories(), [version]);
   return (
-    <Special title={t('Categories')} intro={t('Every category in this project. Add one to a page from its Edit tab.')}>
+    <Special title={t('Categories')} intro={t('Every category in this project. Add one to a page from its Edit tab, or rename one here.')}>
       {categories?.length === 0 && <Empty>{t('No categories yet.')}</Empty>}
       {categories && categories.length > 0 && (
         <ul className="wiki-columns">
           {categories.map((c) => (
             <li key={c.name}>
               <RouteLink route={{ view: 'allPages', category: c.name }}>{c.name}</RouteLink>{' '}
-              <span className="faint">({formatNumber(c.count)})</span>
+              <span className="faint">({formatNumber(c.count)})</span>{' '}
+              <button
+                type="button"
+                className="link-button small"
+                aria-label={t('Rename the category {name}', { name: c.name })}
+                onClick={() => void renameCategory(c.name, categories.map((other) => other.name))}
+              >
+                {t('Rename…')}
+              </button>
             </li>
           ))}
         </ul>

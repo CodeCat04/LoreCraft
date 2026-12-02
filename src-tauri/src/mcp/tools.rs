@@ -1360,7 +1360,7 @@ pub(crate) fn catch_me_up(ctx: &Ctx, args: &Value) -> AppResult<String> {
     }
 
     let mut left_out: Vec<String> = Vec::new();
-    let tail = "\n## Reading more\nget_outline gives every scene id. get_scene and get_chapter read the book. get_page reads a wiki page by title, list_pages shows what exists, and search_lore finds where something is mentioned. get_timeline, get_relationships and list_findings cover dates, family and allies, and known contradictions. propose_edit, propose_rewrite and propose_insert suggest changes to a scene's text, propose_new_scene and propose_new_chapter suggest new writing, and propose_new_page a new page. The writer accepts each in the app. Nothing you do changes a document directly.\n";
+    let tail = "\n## Reading more\nget_outline gives every scene id. get_scene and get_chapter read the book. get_page reads a wiki page by title, list_pages shows what exists, and search_lore finds where something is mentioned. get_timeline, get_relationships and list_findings cover dates, family and allies, and known contradictions. propose_edit, propose_rewrite and propose_insert suggest changes to a scene's text, propose_new_scene and propose_new_chapter suggest new writing, and propose_new_page a new page. The writer accepts each in the app. list_my_suggestions shows what you still have waiting, so you do not suggest it twice, and withdraw_suggestion takes one back. Nothing you do changes a document directly.\n";
     // Room for the tail and a list of what was left out.
     let reserve = tail.len() + 400;
     let room = limit.saturating_sub(head.len() + reserve);

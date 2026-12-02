@@ -15,6 +15,11 @@ export type ApplyResult =
       target?: { targetKind: string; targetId: string };
       /** What `undo` needs later: a revision id, created ids, a stamp to compare. Kept as JSON. */
       undo?: unknown;
+      /**
+       * The change was already there, as when the same suggestion was accepted before, so
+       * nothing was done. It counts as handled, and has no Undo.
+       */
+      already?: boolean;
     }
   | { ok: false; reason: string };
 

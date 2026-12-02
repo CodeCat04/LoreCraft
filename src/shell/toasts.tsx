@@ -30,13 +30,21 @@ const useToasts = create<ToastStore>((set, get) => ({
   toasts: [],
   push: (text, kind, action) => {
     const id = nextId++;
-    set((s) => ({ toasts: [...s.toasts, { id, text, kind, action }] }));
+    // The same news again replaces the one showing, so a burst of it shows once. Errors are
+    // left alone: each stands for its own problem, and goes when that problem does.
+    const repeats = (old: Toast) => kind !== 'error' && !action && !old.action && old.kind === kind && old.text === text;
+    set((s) => ({ toasts: [...s.toasts.filter((old) => !repeats(old)), { id, text, kind, action }] }));
     // Errors stay until dismissed, since the user may need to act on them.
     if (kind !== 'error' && !action) window.setTimeout(() => get().dismiss(id), 3500);
     return id;
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }));
+
+/** What is showing, oldest first. For tests. */
+export function shownToasts(): { text: string; kind: ToastKind }[] {
+  return useToasts.getState().toasts.map(({ text, kind }) => ({ text, kind }));
+}
 
 /** Shows a toast, and returns a function that takes it away early. */
 export function toast(text: string, kind: ToastKind = 'info', action?: ToastAction): () => void {

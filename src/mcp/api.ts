@@ -56,6 +56,8 @@ export interface NewPagePayload {
   infobox?: { label: string; value: string }[];
   aliases?: string[];
   categories?: string[];
+  /** canon, draft, idea or retconned. Older suggestions have none, and start as drafts. */
+  status?: string;
   reason?: string;
 }
 

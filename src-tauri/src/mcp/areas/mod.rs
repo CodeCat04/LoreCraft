@@ -95,6 +95,7 @@ areas! {
     canvas,
     checks,
     media,
+    suggestions,
 }
 
 pub fn find(name: &str) -> Option<Tool> {

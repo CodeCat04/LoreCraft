@@ -26,6 +26,8 @@ pub const STATUS_APPLYING: &str = "applying";
 pub const STATUS_APPLIED: &str = "applied";
 pub const STATUS_FAILED: &str = "failed";
 pub const STATUS_UNDONE: &str = "undone";
+/// Taken back by the tool that made it, while it was still waiting. See `withdraw`.
+pub const STATUS_WITHDRAWN: &str = "withdrawn";
 
 pub const NEEDS_APP: &str = "Changes need LoreCraft to be open with this project, so the writer can see them. Open it there and try again. Reading works from the last saved file in the meantime.";
 pub const READ_ONLY: &str = "The writer has set outside tools to read only, so changes and suggestions are turned off. They can allow them in LoreCraft under Settings, AI tools (MCP).";
@@ -128,6 +130,7 @@ fn from_status(status: &str) -> Option<&'static str> {
         STATUS_APPLYING => Some(STATUS_AUTO),
         STATUS_APPLIED | STATUS_FAILED => Some(STATUS_APPLYING),
         STATUS_UNDONE => Some(STATUS_APPLIED),
+        STATUS_WITHDRAWN => Some(STATUS_PENDING),
         _ => None,
     }
 }
@@ -212,12 +215,83 @@ pub fn reason(args: &Value) -> Value {
     json!(cut(optional(args, "reason"), 2000))
 }
 
-/// Stores a draft with the given status. The cap counts what waits for the writer or the
-/// window, so a client that keeps calling cannot bury either.
-pub fn insert(engine: &Engine, client: &str, draft: &Draft, status: &str) -> AppResult<String> {
+/// What `insert` did.
+#[derive(Debug, PartialEq)]
+pub enum Inserted {
+    /// Stored as a new row with this id.
+    New(String),
+    /// The same change was already open, from this tool or another, so nothing was added.
+    Same { id: String, status: String },
+}
+
+/// The change a payload makes, without the note to the writer, which two tools may word
+/// differently for the same change.
+fn change_of(payload: &Value) -> Value {
+    let mut change = payload.clone();
+    if let Some(map) = change.as_object_mut() {
+        map.remove("reason");
+    }
+    change
+}
+
+/// Open rows of this kind for the same target, oldest first, with their payloads.
+fn open_like(conn: &Connection, draft: &Draft) -> AppResult<Vec<(String, String, Value)>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, status, payload FROM proposals
+         WHERE kind = ?1 AND target_kind IS ?2 AND target_id IS ?3 AND status IN (?4, ?5, ?6)
+         ORDER BY created_at, id",
+    )?;
+    let rows = stmt.query_map(
+        params![draft.kind, draft.target_kind, draft.target_id, STATUS_PENDING, STATUS_AUTO, STATUS_APPLYING],
+        |r| {
+            let payload: String = r.get(2)?;
+            Ok((r.get(0)?, r.get(1)?, serde_json::from_str(&payload).unwrap_or(Value::Null)))
+        },
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Two changes that cannot both be accepted, two renames of one page or two new pages with
+/// one title, are refused here, naming the one already waiting.
+fn conflict(conn: &Connection, draft: &Draft) -> AppResult<Option<AppError>> {
+    let title_of = |payload: &Value| title_key(payload["title"].as_str().unwrap_or(""));
+    for (id, _, payload) in open_like(conn, draft)? {
+        let clash = match draft.kind {
+            "pageRename" => true,
+            "newPage" => title_of(&payload) == title_of(&draft.payload),
+            "categoryRename" => payload["from"] == draft.payload["from"],
+            _ => false,
+        };
+        if clash {
+            let what = match draft.kind {
+                "pageRename" => "A rename of this page",
+                "categoryRename" => "A rename of this category",
+                _ => "A new page with this title",
+            };
+            return Ok(Some(AppError::new(
+                "ALREADY_WAITING",
+                format!("{what} is already waiting for the writer (suggestion {id}). If this one should replace it, take that one back with withdraw_suggestion first. Otherwise leave it for the writer."),
+            )));
+        }
+    }
+    Ok(None)
+}
+
+/// Stores a draft with the given status, unless the same change is already open. The cap
+/// counts what waits for the writer or the window, so a client that keeps calling cannot
+/// bury either.
+pub fn insert(engine: &Engine, client: &str, draft: &Draft, status: &str) -> AppResult<Inserted> {
     let id = db::new_id();
-    engine.write(|tx| {
+    let change = change_of(&draft.payload);
+    let same = engine.write(|tx| {
         tx.execute_batch(TABLE)?;
+        // Two tools working the same pages often suggest the same thing. One copy is enough.
+        if let Some((id, status, _)) = open_like(tx, draft)?.into_iter().find(|(_, _, p)| change_of(p) == change) {
+            return Ok(Some((id, status)));
+        }
+        if let Some(error) = conflict(tx, draft)? {
+            return Err(error);
+        }
         if open_count(tx)? >= MAX_PENDING {
             return Err(AppError::new(
                 "TOO_MANY",
@@ -239,10 +313,55 @@ pub fn insert(engine: &Engine, client: &str, draft: &Draft, status: &str) -> App
                 db::now(),
             ],
         )?;
+        Ok(None)
+    })?;
+    if let Some((id, status)) = same {
+        return Ok(Inserted::Same { id, status });
+    }
+    engine.notify("proposals");
+    Ok(Inserted::New(id))
+}
+
+/// What one tool still has waiting for the writer, oldest first.
+pub fn waiting_from(conn: &Connection, client: &str) -> AppResult<Vec<Value>> {
+    let client = cut(client, MAX_LABEL);
+    Ok(list(conn, STATUS_PENDING)?
+        .into_iter()
+        .filter(|row| row["client"].as_str() == Some(client))
+        .collect())
+}
+
+/// Takes back a suggestion this tool made, while it still waits for the writer. Another
+/// tool's, or one the writer has dealt with, is refused with the reason.
+pub fn withdraw(engine: &Engine, client: &str, id: &str) -> AppResult<()> {
+    let client = cut(client, MAX_LABEL);
+    engine.write(|tx| {
+        if !has_table(tx)? {
+            return Err(AppError::not_found("That suggestion"));
+        }
+        let row: Option<(String, String)> = tx
+            .query_row("SELECT client, status FROM proposals WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        let Some((owner, status)) = row else {
+            return Err(AppError::not_found("That suggestion"));
+        };
+        if owner != client {
+            return Err(AppError::new(
+                "NOT_YOURS",
+                "That suggestion came from another tool, so only the writer or that tool can take it back.",
+            ));
+        }
+        if status != STATUS_PENDING {
+            return Err(AppError::new(
+                "NOT_WAITING",
+                format!("That suggestion is no longer waiting: it is {status}. The writer has dealt with it, or it was applied."),
+            ));
+        }
+        resolve(tx, id, STATUS_WITHDRAWN)?;
         Ok(())
     })?;
     engine.notify("proposals");
-    Ok(id)
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

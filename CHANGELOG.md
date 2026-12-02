@@ -2,6 +2,18 @@
 
 What changed in each release. Versions follow [semantic versioning](https://semver.org/), and the newest is at the top. The notes for a release are also what the app shows under Help > "Check for updates".
 
+## 0.6.0
+
+Better handling when several outside AI tools, or several agents of one tool, work on the same project.
+
+- **The same suggestion is kept once.** When a tool suggests a change that's already waiting, from it or from another tool, no second copy is added, and the tool is told so. Two changes that can't both be accepted, such as two renames of one page, two new pages with the same title, or two renames of one category, are refused while the first waits, naming it.
+- **Already done counts as done.** Accepting a suggestion whose change is already there, such as the second copy of a rename or of a text edit, now says "This was already done, so nothing changed", not that it failed. A rename that no longer fits says what the page is called now.
+- **Reject the ones that couldn't be applied.** After Accept all, or accepting one by one, each suggestion that couldn't be applied shows why, and one button rejects just those. The rest keep waiting.
+- **Fewer notices.** When many suggestions arrive at once, one notice gives the count, and identical notices no longer stack up.
+- **Tools can manage their own suggestions.** `list_my_suggestions` shows what a tool still has waiting, and `withdraw_suggestion` takes one back. Tools are told to check before suggesting, so two agents don't double up.
+- **New pages with a status.** `propose_new_page` takes a status (canon, draft, idea or retconned), and the suggestion shows it. Without one, a page still starts as a draft.
+- **Rename a category.** A new **Rename…** link on the Categories screen renames a category on every page in it. Renaming to a category that exists joins the two. Outside tools can suggest the same with `rename_category`, with Undo.
+
 ## 0.5.0
 
 - **Turn off AI features.** Settings › AI now starts with a **Use AI features** switch. Turn it off, and LoreCraft becomes a plain wiki and writing app:

@@ -13,7 +13,10 @@ import { planTextProposal } from './apply';
 import { mcp, type AnyProposal, type Proposal, type TextProposal } from './api';
 import { kindFor, type ApplyResult } from './kinds';
 
-export type AcceptResult = { ok: true } | { ok: false; reason: string };
+export type AcceptResult = { ok: true; already?: boolean } | { ok: false; reason: string };
+
+/** Said to the outside tool when its change was already there. */
+const ALREADY_REPORT = 'It was already done, so nothing changed.';
 
 const unknownKind = () => t('This kind of change needs a newer version of LoreCraft.');
 
@@ -33,7 +36,7 @@ export async function acceptProposal(proposal: AnyProposal | Proposal): Promise<
   const result = await applyProposal(proposal);
   if (!result.ok) return result;
   await mcp.resolve(proposal.id, 'accepted', result.target);
-  return { ok: true };
+  return { ok: true, already: result.already };
 }
 
 /**
@@ -42,14 +45,17 @@ export async function acceptProposal(proposal: AnyProposal | Proposal): Promise<
  */
 export async function applyDirectly(proposal: AnyProposal): Promise<ApplyResult> {
   const result = await applyProposal(proposal);
-  if (result.ok) await mcp.resolve(proposal.id, 'applied', { ...result.target, undo: result.undo ?? null });
+  // A change that was already there has nothing to undo, and the tool hears so.
+  const undo = result.ok && result.already ? { already: true, report: ALREADY_REPORT } : result.ok ? (result.undo ?? null) : null;
+  if (result.ok) await mcp.resolve(proposal.id, 'applied', { ...result.target, undo });
   else await mcp.resolve(proposal.id, 'failed', { error: result.reason });
   return result;
 }
 
 /** True if this applied change has an Undo. */
 export function canUndo(proposal: AnyProposal): boolean {
-  return !!kindFor(proposal.kind)?.undo;
+  const undo = proposal.payload.undo as { already?: boolean } | null | undefined;
+  return !!kindFor(proposal.kind)?.undo && !undo?.already;
 }
 
 /** Takes back a change applied at the edit level. Refuses, with the reason, if it has changed since. */

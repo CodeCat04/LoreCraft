@@ -143,6 +143,8 @@ export const pageUpdateKind = defineKind<PageUpdatePayload>({
       const page = await livePage(p.targetId);
       if (!page) return { ok: false, reason: goneSince() };
       const { changes, before } = p.payload;
+      const keys = DETAIL_KEYS.filter((key) => changes[key] !== undefined);
+      if (keys.every((key) => sameDetail(page[key], changes[key]))) return { ok: true, target: pageTarget(p), already: true };
       // A detail the writer changed since the suggestion was made is theirs.
       if (DETAIL_KEYS.some((key) => changes[key] !== undefined && !sameDetail(page[key], before[key]))) {
         return { ok: false, reason: t('The page has changed since this was suggested.') };
@@ -197,6 +199,7 @@ export const infoboxFieldsKind = defineKind<InfoboxFieldsPayload>({
     attempt(async () => {
       const page = await livePage(p.targetId);
       if (!page) return { ok: false, reason: goneSince() };
+      if (stable(page.infobox.fields ?? []) === stable(p.payload.fields)) return { ok: true, target: pageTarget(p), already: true };
       if (stable(page.infobox.fields ?? []) !== stable(p.payload.before)) {
         return { ok: false, reason: t('The infobox has changed since this was suggested.') };
       }
@@ -253,7 +256,14 @@ export const pageRenameKind = defineKind<PageRenamePayload>({
     attempt(async () => {
       const page = await livePage(p.targetId);
       if (!page) return { ok: false, reason: goneSince() };
-      if (page.title !== p.payload.oldTitle) return { ok: false, reason: t('The page has been renamed since this was suggested.') };
+      // The same rename, accepted before: nothing to do, and nothing went wrong.
+      if (page.title === p.payload.newTitle) return { ok: true, target: pageTarget(p), already: true };
+      if (page.title !== p.payload.oldTitle) {
+        return {
+          ok: false,
+          reason: t('This page is now called “{title}”, not “{old}”, so this rename no longer fits.', { title: page.title, old: p.payload.oldTitle }),
+        };
+      }
       const done = await api.pages.rename(page.id, p.payload.newTitle, p.payload.updateLinks, p.payload.keepAlias);
       return { ok: true, target: pageTarget(p), undo: { documentsChanged: done.documentsChanged } };
     }),
@@ -533,4 +543,67 @@ export const mapPinKind = defineKind<MapPinPayload>({
   accepted: () => t('Map changed.'),
 });
 
-export const WIKI_KINDS = [pageUpdateKind, infoboxFieldsKind, pageRenameKind, pageTrashKind, talkNoteKind, relationshipKind, mapPinKind];
+// ---------------------------------------------------------------------------
+// Renaming a category
+// ---------------------------------------------------------------------------
+
+export interface CategoryRenamePayload {
+  from: string;
+  to: string;
+  /** Pages in it when suggested, that the tool could see. */
+  pages: number;
+  /** The new name is a category already, so the two join. */
+  joins: boolean;
+}
+
+interface CategoryRenameUndo {
+  pages: { id: string; hadTo: boolean }[];
+}
+
+function CategoryRenameCard({ proposal }: { proposal: AnyProposal<CategoryRenamePayload> }) {
+  useLocale();
+  const { from, to, pages, joins } = proposal.payload;
+  return (
+    <>
+      <p className="mcp-proposal-title">{withElement(t('Rename the category {name}'), 'name', <strong>{from}</strong>)}</p>
+      <p>{withElement(t('New name: {name}'), 'name', <strong>{to}</strong>)}</p>
+      <p className="muted small">
+        {pages === 1 ? t('1 page is in it.') : t('{count} pages are in it.', { count: pages })}
+        {joins ? ` ${t('A category with the new name already exists, so the two join.')}` : ''}
+      </p>
+    </>
+  );
+}
+
+export const categoryRenameKind = defineKind<CategoryRenamePayload>({
+  kind: 'categoryRename',
+  Card: CategoryRenameCard,
+  apply: (p) =>
+    attempt(async () => {
+      const { from, to } = p.payload;
+      const done = await api.pages.renameCategory(from, to);
+      if (done.pages.length === 0) {
+        const names = (await api.pages.categories()).map((c) => c.name);
+        if (names.includes(to)) return { ok: true, already: true };
+        return { ok: false, reason: t('No page is in the category “{name}” any more.', { name: from }) };
+      }
+      const undo: CategoryRenameUndo = { pages: done.pages };
+      return { ok: true, undo };
+    }),
+  undo: (p, raw) =>
+    attemptUndo(async () => {
+      const { from, to } = p.payload;
+      const undo = raw as CategoryRenameUndo;
+      // A page that was in both keeps the new one and gets the old one back. The others move back.
+      const moved = undo.pages.filter((page) => !page.hadTo).map((page) => page.id);
+      if (moved.length) await api.pages.renameCategory(to, from, moved);
+      for (const { id } of undo.pages.filter((page) => page.hadTo)) {
+        const page = await livePage(id);
+        if (page && !page.categories.includes(from)) await api.pages.update(id, { categories: [...page.categories, from] });
+      }
+      return { ok: true };
+    }),
+  accepted: () => t('Category renamed.'),
+});
+
+export const WIKI_KINDS = [pageUpdateKind, infoboxFieldsKind, pageRenameKind, pageTrashKind, talkNoteKind, relationshipKind, mapPinKind, categoryRenameKind];

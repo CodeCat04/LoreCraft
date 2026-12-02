@@ -139,7 +139,19 @@ pub fn submit(engine: &Engine, client: &str, draft: Draft, permission: &str, wai
         return run(engine, client, &draft.payload);
     }
     let status = if auto { STATUS_AUTO } else { STATUS_PENDING };
-    let id = suggest::insert(engine, client, &draft, status)?;
+    let id = match suggest::insert(engine, client, &draft, status)? {
+        suggest::Inserted::New(id) => id,
+        // The same change, already open. Waiting for the writer, it is said so. Being applied,
+        // this call waits for that and reports it like its own.
+        suggest::Inserted::Same { id, status } => {
+            if status == STATUS_PENDING {
+                return Ok(format!(
+                    "The same change is already waiting for the writer (suggestion {id}), so nothing new was added. list_my_suggestions shows what this tool has waiting."
+                ));
+            }
+            id
+        }
+    };
     if !auto {
         return Ok(draft.suggested.replace("{id}", &id));
     }

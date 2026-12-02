@@ -527,6 +527,17 @@ export function planTextProposal(doc: ProseNode, proposal: TextProposal, strict:
 }
 
 /**
+ * Whether what a text suggestion writes is already in the document, as when the same
+ * suggestion was accepted before. Only for a passage long enough to be sure of.
+ */
+export function alreadyWritten(content: PmNode, proposal: TextProposal): boolean {
+  const added = proposal.kind === 'insert' ? proposal.payload.text : proposal.payload.replacement;
+  const haystack = normalizeQuote(pmToPlainText(content));
+  const needle = needleFor(added ?? '', haystack);
+  return needle.length >= 20 && haystack.includes(needle);
+}
+
+/**
  * Applies a text suggestion to a stored document in one go. A short edit keeps the marks
  * of every word it leaves alone; longer writing goes through the same changes the writer
  * would review in the scene.

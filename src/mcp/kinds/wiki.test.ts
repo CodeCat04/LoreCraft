@@ -46,6 +46,18 @@ vi.mock('../../lib/rpc', async (importOriginal) => {
         case 'pages.delete':
           fake.page.deletedAt = 'now';
           return true;
+        case 'pages.create':
+          return { id: 'np1', ...structuredClone(params) };
+        case 'pages.renameCategory': {
+          const { from, to, pageIds } = params as { from: string; to: string; pageIds?: string[] };
+          const page = fake.page;
+          if (!page.categories.includes(from) || (pageIds && !pageIds.includes(page.id))) return { pages: [] };
+          const hadTo = page.categories.includes(to);
+          page.categories = [...new Set(page.categories.map((c) => (c === from ? to : c)))];
+          return { pages: [{ id: page.id, hadTo }] };
+        }
+        case 'pages.categories':
+          return fake.page.categories.map((name) => ({ name, count: 1 }));
         case 'pages.restore':
           fake.page.deletedAt = null;
           return true;
@@ -266,5 +278,68 @@ describe('map pins', () => {
     expect(fake.pins).toHaveLength(0);
     expect((await undo()).ok).toBe(true);
     expect(fake.pins[0]).toMatchObject({ pageId: 'p2', x: 0.5, y: 0.5 });
+  });
+});
+
+describe('a change that was already made', () => {
+  it('counts the same rename, accepted before, as done, and names the title when it no longer fits', async () => {
+    const rename = kindFor('pageRename')!;
+    fake.page.title = 'Aria Vale';
+    const again = await rename.apply(proposal('pageRename', { oldTitle: 'Aria', newTitle: 'Aria Vale', updateLinks: true, keepAlias: true, documents: 0 }));
+    expect(again).toMatchObject({ ok: true, already: true });
+    expect(methods()).not.toContain('pages.rename');
+    fake.page.title = 'Lady Aria';
+    const other = await rename.apply(proposal('pageRename', { oldTitle: 'Aria', newTitle: 'Aria Vale', updateLinks: true, keepAlias: true, documents: 0 }));
+    expect(other.ok).toBe(false);
+    expect(!other.ok && other.reason).toContain('Lady Aria');
+  });
+
+  it('counts details and infobox fields that are already so as done', async () => {
+    fake.page.status = 'canon';
+    const details = await kindFor('pageUpdate')!.apply(
+      proposal('pageUpdate', { changes: { status: 'canon' }, before: { summary: 'A smith.', status: 'draft', pageType: 'character', aliases: ['Ari'], categories: ['People'] } }),
+    );
+    expect(details).toMatchObject({ ok: true, already: true });
+    const fields = [{ key: 'born', label: 'Born', kind: 'date', value: '312' }];
+    const infobox = await kindFor('infoboxFields')!.apply(proposal('infoboxFields', { fields, before: [] }));
+    expect(infobox).toMatchObject({ ok: true, already: true });
+    expect(methods()).not.toContain('pages.update');
+  });
+});
+
+describe('renaming a category', () => {
+  const p = (to: string, joins = false) => ({ ...proposal('categoryRename', { from: 'People', to, pages: 1, joins }), targetKind: null, targetId: null });
+
+  it('renames it, and undo moves the page back', async () => {
+    const { undo } = await applyThenUndo(p('Folk'));
+    expect(fake.page.categories).toEqual(['Folk']);
+    expect((await undo()).ok).toBe(true);
+    expect(fake.page.categories).toEqual(['People']);
+  });
+
+  it('joins a category that exists, and undo gives the page its old one back while keeping the new', async () => {
+    fake.page.categories = ['People', 'Smiths'];
+    const { undo } = await applyThenUndo(p('Smiths', true));
+    expect(fake.page.categories).toEqual(['Smiths']);
+    expect((await undo()).ok).toBe(true);
+    expect([...fake.page.categories].sort()).toEqual(['People', 'Smiths']);
+  });
+
+  it('counts it as done when the old name is gone and the new one is there', async () => {
+    fake.page.categories = ['Folk'];
+    expect(await kindFor('categoryRename')!.apply(p('Folk'))).toMatchObject({ ok: true, already: true });
+    fake.page.categories = ['Other'];
+    expect((await kindFor('categoryRename')!.apply(p('Folk'))).ok).toBe(false);
+  });
+});
+
+describe('a new page with a status', () => {
+  it('starts with the status the tool gave, or as a draft', async () => {
+    const newPage = kindFor('newPage')!;
+    await newPage.apply({ ...proposal('newPage', { title: 'Gate', pageType: 'place', body: 'Old.', status: 'canon' }), targetKind: null, targetId: null });
+    expect(fake.calls.find((c) => c.method === 'pages.create')?.params).toMatchObject({ status: 'canon' });
+    fake.calls = [];
+    await newPage.apply({ ...proposal('newPage', { title: 'Well', pageType: 'place', body: 'Deep.' }), targetKind: null, targetId: null });
+    expect(fake.calls.find((c) => c.method === 'pages.create')?.params).toMatchObject({ status: 'draft' });
   });
 });
